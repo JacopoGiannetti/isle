@@ -90,8 +90,9 @@ final class Premium: SuperwallDelegate {
     /// placement normale, e sulla dashboard gli si attacca la campagna col paywall scontato.
     static let abandonPlacement = "purchase_abandoned"
 
-    /// Chiude il paywall da cui è partito l'acquisto e apre quello dello sconto. Senza una campagna
-    /// per `purchase_abandoned` Superwall non mostra niente: resta Isle com'era (bloccata, se lo era).
+    /// Chiude il paywall da cui è partito l'acquisto e apre quello dello sconto; chiuso lo sconto, torna
+    /// il paywall di prima. Senza una campagna per `purchase_abandoned` Superwall non mostra niente:
+    /// resta Isle com'era (bloccata, se lo era).
     private static func offerAfterAbandon(from placement: String?) {
         Task { @MainActor in
             guard !shared.active else { return }
@@ -99,7 +100,25 @@ final class Premium: SuperwallDelegate {
             // Il foglio di Apple e il paywall devono essersi chiusi del tutto prima del nuovo.
             try? await Task.sleep(for: .milliseconds(400))
             guard !shared.active else { return }
-            Superwall.shared.register(placement: abandonPlacement, params: ["from": placement ?? ""])
+            // Chiuso lo sconto senza comprare: si torna al paywall da cui era partito l'acquisto.
+            let handler = PaywallPresentationHandler()
+            handler.onDismiss { _, result in
+                guard case .declined = result else { return }
+                Task { @MainActor in await reopen(placement) }
+            }
+            Superwall.shared.register(placement: abandonPlacement, params: ["from": placement ?? ""], handler: handler)
+        }
+    }
+
+    /// Il paywall principale di nuovo, dopo lo sconto chiuso. Quello del primo animale torna con il blocco
+    /// sotto, come sempre; gli altri (una nuova isola) si riaprono e basta.
+    private static func reopen(_ placement: String?) async {
+        try? await Task.sleep(for: .milliseconds(400))
+        guard !shared.active, !Superwall.shared.isPaywallPresented else { return }
+        if let placement, placement != "first_animal" {
+            Superwall.shared.register(placement: placement)
+        } else {
+            lock()
         }
     }
 
