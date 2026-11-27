@@ -72,6 +72,10 @@ struct HomeView: View {
             if let id = deleting { store.delete(id) }
         }
         .sheet(isPresented: $settings) { SettingsView() }
+        .onChange(of: settings) { _, open in
+            Usage.show(open ? "settings" : "home")
+            if open { Usage.used(.settings) }
+        }
         .onAppear(perform: summarize)
         #if DEBUG
         .onAppear { if UserDefaults.standard.bool(forKey: "settings") { settings = true } }

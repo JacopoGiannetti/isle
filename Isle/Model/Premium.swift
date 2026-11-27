@@ -37,7 +37,20 @@ final class Premium: SuperwallDelegate {
     }
 
     func handleSuperwallEvent(withInfo eventInfo: SuperwallEventInfo) {
-        if case .paywallOpen = eventInfo.event { Funnel.step("paywall") }
+        switch eventInfo.event {
+        case .paywallOpen(let info):
+            Funnel.step("paywall")
+            if info.presentedByPlacementWithName == Self.abandonPlacement { Funnel.step("paywall_discount") }
+        case .transactionStart:
+            Funnel.step("transaction_start")
+        case .transactionAbandon(_, let info):
+            Funnel.step("transaction_abandon")
+            // Chi chiude anche il pagamento dello sconto non riceve un altro paywall.
+            guard info.presentedByPlacementWithName != Self.abandonPlacement else { break }
+            Self.offerAfterAbandon(from: info.presentedByPlacementWithName)
+        default:
+            break
+        }
     }
 
     /// Attributi per le audience e i testi del paywall: niente testi dell'utente, solo numeri
@@ -69,6 +82,24 @@ final class Premium: SuperwallDelegate {
             let handler = PaywallPresentationHandler()
             handler.onError { _ in open() }
             Superwall.shared.register(placement: "create_island", params: ["islands": count], handler: handler, feature: open)
+        }
+    }
+
+    /// Il placement nostro per chi apre il pagamento di Apple e lo chiude senza pagare.
+    /// Il `transaction_abandon` standard di Superwall ora è solo nei piani a pagamento: questo è un
+    /// placement normale, e sulla dashboard gli si attacca la campagna col paywall scontato.
+    static let abandonPlacement = "purchase_abandoned"
+
+    /// Chiude il paywall da cui è partito l'acquisto e apre quello dello sconto. Senza una campagna
+    /// per `purchase_abandoned` Superwall non mostra niente: resta Isle com'era (bloccata, se lo era).
+    private static func offerAfterAbandon(from placement: String?) {
+        Task { @MainActor in
+            guard !shared.active else { return }
+            await Superwall.shared.dismiss()
+            // Il foglio di Apple e il paywall devono essersi chiusi del tutto prima del nuovo.
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !shared.active else { return }
+            Superwall.shared.register(placement: abandonPlacement, params: ["from": placement ?? ""])
         }
     }
 

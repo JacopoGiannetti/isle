@@ -40,6 +40,7 @@ final class WorldController {
             let empty = sel == nil && self.selection == nil && self.welcome == nil && !self.editing
             withAnimation(.easeInOut(duration: 0.3)) { self.uiHidden = empty ? !self.uiHidden : false }
             withAnimation(.spring(duration: 0.35)) { self.selection = sel }
+            if sel != nil { Usage.used(.select) }
         }
         scene.onPlaceTile = { [weak self] tile in
             guard let self else { return }
@@ -164,6 +165,7 @@ final class WorldController {
 
     /// Vero se è caduto un meteorite.
     func slip() -> Bool {
+        Usage.used(.slip)
         guard let r = Store.shared.slip(habitID) else {
             refresh(animated: true)
             return false
@@ -199,6 +201,7 @@ final class WorldController {
     }
 
     private func plant(at tile: TileKey) {
+        Usage.used(.plant)
         guard let sp = placing else { return }
         placing = nil
         scene.placing = false
@@ -257,12 +260,14 @@ final class WorldController {
     }
 
     func startCraving() {
+        Usage.used(.craving)
         clearSelection()
         craving = true
         scene.showCraving(Sim.impactPoint(world))
     }
 
     func endCraving(resisted: Bool) {
+        if resisted { Usage.used(.cravingResisted) }
         craving = false
         scene.showCraving(nil)
         if resisted {
@@ -341,6 +346,7 @@ final class WorldController {
     }
 
     func beginEditing() {
+        Usage.used(.edit)
         clearSelection()
         cancelPlacing()
         original = Dictionary(uniqueKeysWithValues: world.elements.filter(\.big).map { ($0.id, $0.tile) })
@@ -406,6 +412,7 @@ final class WorldController {
 
     /// Quello che resta nel vassoio torna al suo posto, o nella casella libera più vicina se è occupato.
     func finishEditing() {
+        Usage.used(.editSaved)
         for id in tray {
             guard let home = original[id] else { continue }
             let k = canPlace(id, home) ? home : world.tiles.keys.filter { canPlace(id, $0) }

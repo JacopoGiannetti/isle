@@ -106,6 +106,8 @@ final class Store {
         habits.append(h)
         save()
         Notifier.reschedule(self)
+        Usage.began()
+        if habits.count > 1 { Usage.used(.newIsland) }
         return h
     }
 
@@ -134,7 +136,7 @@ final class Store {
     // MARK: azioni
 
     @discardableResult
-    func answer(_ id: String, yes: Bool) -> AnswerOutcome {
+    func answer(_ id: String, yes: Bool, fromNotification: Bool = false) -> AnswerOutcome {
         guard let h = habit(id) else { return .already }
         let good = h.kind == .quit ? !yes : yes
         if good {
@@ -156,6 +158,7 @@ final class Store {
             }
         }
         Notifier.reschedule(self)
+        Usage.answered(good: good, fromNotification: fromNotification)
         return outcome
     }
 
@@ -168,6 +171,7 @@ final class Store {
         update(id) { h in
             if !h.answers.contains(where: { $0.day == today }) {
                 h.answers.append(Answer(day: today, good: false, at: Clock.now))
+                Usage.answered(good: false, fromNotification: false)
             }
             relapse = self.relapse(&h)
         }

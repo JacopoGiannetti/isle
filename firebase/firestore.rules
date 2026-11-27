@@ -1,6 +1,7 @@
 rules_version = '2';
 
-// Isle scrive solo la scheda anonima del proprio onboarding, installs/{uid}, e non la rilegge.
+// Isle scrive solo la scheda anonima della propria installazione, installs/{uid} (onboarding e utilizzo),
+// e i suoi giorni di utilizzo, installs/{uid}/usageDays/{giorno}. Non rilegge niente.
 // La dashboard la legge con l'Admin SDK, che non passa da queste regole.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -10,7 +11,7 @@ service cloud.firestore {
         && request.auth.uid == uid
         && request.resource.data.keys().hasOnly([
           'createdAt', 'updatedAt', 'app', 'build', 'os', 'language', 'region', 'debug',
-          'steps', 'last', 'answers', 'firstHabit', 'subscribedAt'
+          'steps', 'last', 'answers', 'firstHabit', 'subscribedAt', 'usage'
         ])
         && (!('answers' in request.resource.data)
             || request.resource.data.answers.keys().hasOnly([
@@ -18,7 +19,25 @@ service cloud.firestore {
             ]))
         && (!('firstHabit' in request.resource.data)
             || request.resource.data.firstHabit.keys().hasOnly(['kind', 'rhythm', 'world']))
-        && (!('steps' in request.resource.data) || request.resource.data.steps.size() <= 40);
+        && (!('steps' in request.resource.data) || request.resource.data.steps.size() <= 40)
+        && (!('usage' in request.resource.data)
+            || request.resource.data.usage.keys().hasOnly([
+              'firstSeen', 'firstDay', 'lastSeen', 'lastDay', 'opens', 'seconds', 'days', 'islands',
+              'answers', 'good', 'bad', 'answersFromNotification', 'features', 'last',
+              'notificationOpens', 'notificationOpensBy', 'notify', 'notifyAllowed', 'premium', 'willRenew'
+            ]));
+
+      // Un giorno di utilizzo: conteggi e nomi fissi, niente testi delle isole.
+      match /usageDays/{day} {
+        allow create, update: if request.auth != null
+          && request.auth.uid == uid
+          && day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.keys().hasOnly([
+            'day', 'updatedAt', 'opens', 'seconds', 'islands', 'premium', 'seeds', 'hours',
+            'stormAtOpen', 'storm', 'locked', 'lockShown', 'lastScreen', 'features',
+            'answers', 'good', 'bad', 'answersFromNotification', 'notificationOpens', 'notificationOpensBy'
+          ]);
+      }
     }
 
     match /{document=**} {

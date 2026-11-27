@@ -10,6 +10,7 @@ struct SettingsView: View {
     @Environment(\.scenePhase) private var phase
     @State private var notifications: UNAuthorizationStatus?
     @State private var confirmDelete = false
+    @State private var testBuild = false
     @State private var plan: Premium.Plan?
     @State private var managing = false
     @State private var restoring = false
@@ -18,6 +19,7 @@ struct SettingsView: View {
     private let premium = Premium.shared
     private let music = Music.shared
     private let ambience = Ambience.shared
+    private let notify = NotifyPrefs.shared
 
     var body: some View {
         NavigationStack {
@@ -100,8 +102,14 @@ struct SettingsView: View {
                             }
                         }
                     }
+                    if let notifications, [.authorized, .provisional, .ephemeral].contains(notifications) {
+                        notifyToggle(.reminders, L("Promemoria per rispondere"), "checkmark.circle")
+                        notifyToggle(.storm, L("Avvisi di tempesta"), "cloud.bolt.rain")
+                        notifyToggle(.arrivals, L("Arrivi, cuccioli ed evoluzioni"), "pawprint")
+                        notifyToggle(.sky, L("Notti magiche e aurore"), "sparkles")
+                    }
                 } footer: {
-                    footer(L("Promemoria, arrivi e tempeste. Si accendono e si spengono dalle impostazioni di iPhone."))
+                    footer(L("Scegli quali notifiche ricevere. Per spegnerle tutte insieme, vai nelle impostazioni di iPhone."))
                 }
                 .listRowBackground(Theme.paper)
 
@@ -158,6 +166,28 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Theme.paper)
 
+                if testBuild {
+                    Section {
+                        Button {
+                            dismiss()
+                            Task {
+                                try? await Task.sleep(for: .milliseconds(350))
+                                UserDefaults.standard.set(true, forKey: TestTools.replayKey)
+                                Profile.reset()
+                                Premium.forgetFirstGuest()
+                                withAnimation(.easeInOut(duration: 0.6)) { store.seenIntro = false }
+                            }
+                        } label: {
+                            row("Rifai l'onboarding", "arrow.counterclockwise")
+                        }
+                    } header: {
+                        footer("Test")
+                    } footer: {
+                        footer("Solo in Xcode e TestFlight. Riparte dall'introduzione con tutte le domande, poi apre la creazione di un'isola; il primo animale chiederà di nuovo recensione e paywall.")
+                    }
+                    .listRowBackground(Theme.paper)
+                }
+
                 Section {
                     Button(role: .destructive) {
                         confirmDelete = true
@@ -198,6 +228,7 @@ struct SettingsView: View {
             }
         }
         .presentationDetents([.large])
+        .task { testBuild = await TestTools.available.value }
         .task(id: phase) {
             guard phase == .active else { return }
             notifications = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
@@ -241,6 +272,15 @@ struct SettingsView: View {
                     .foregroundStyle(Theme.muted)
             }
         }
+    }
+
+    private func notifyToggle(_ kind: NotifyPrefs.Kind, _ title: String, _ icon: String) -> some View {
+        Toggle(isOn: Binding(get: { notify.isOn(kind) }, set: { notify.set(kind, $0) })) {
+            Label(title, systemImage: icon)
+                .font(.cozy(16, .semibold))
+                .foregroundStyle(Theme.ink)
+        }
+        .tint(Theme.green)
     }
 
     private func footer(_ text: String) -> some View {

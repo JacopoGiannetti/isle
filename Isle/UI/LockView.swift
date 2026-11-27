@@ -57,7 +57,11 @@ private struct PremiumLock: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay {
-                if premium.locked { LockView().transition(.opacity) }
+                if premium.locked {
+                    LockView().transition(.opacity)
+                        .onAppear { Usage.show("lock") }
+                        .onDisappear { Usage.show("unlocked") }
+                }
             }
             .animation(.easeInOut(duration: 0.4), value: premium.locked)
     }

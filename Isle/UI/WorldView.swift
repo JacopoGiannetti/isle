@@ -179,6 +179,11 @@ struct WorldView: View {
             dismiss()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { store.delete(habitID) }
         }
+        .onChange(of: sheet) { _, s in
+            Usage.show(s.map { "island_\($0.rawValue)" } ?? "island")
+            if let s, let f = Usage.Feature(rawValue: s.rawValue) { Usage.used(f) }
+        }
+        .onChange(of: weatherInfo) { _, open in if open { Usage.used(.weather) } }
         .sheet(item: $sheet, onDismiss: {
             guard guestAfterPath else { return }
             guestAfterPath = false

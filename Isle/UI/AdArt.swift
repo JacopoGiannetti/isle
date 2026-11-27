@@ -1,0 +1,1779 @@
+#if DEBUG
+import Metal
+import SpriteKit
+import SwiftUI
+
+/// `-open ad`: l'ad "60 days of reading, visualized" per Meta, disegnata un fotogramma alla volta
+/// in Documents/ad (1080×1920, 30 fps, JPEG) con `cues.json`: gli istanti dei suoni, per il montaggio.
+/// `-adCut gym`: la seconda, "My island after I skipped the gym", in Documents/ad-gym.
+/// `-adClean YES`: la prima senza titoli, solo contatore, card e avvisi: è la demo dopo una reazione girata a parte.
+/// `-adCut demo -adShow magic|aurora -lang en`: la demo dell'app (UI ridisegnata, dito, didascalie) in Documents/ad-demo-<show>.
+/// `-adCut posts -lang en`: i post per la pagina Facebook (4:5 e uno sfondo 9:16) in Documents/posts.
+/// `-adCut vs`: la terza, "Normal habit tracker vs. mine", in Documents/ad-vs.
+/// La parte audio e il video li compone `scripts/ad-assemble.swift` sul Mac.
+struct AdArt: View {
+    @State private var status = "Preparo l'ad…"
+
+    var body: some View {
+        ZStack {
+            Color(hex: 0x123E5C)
+            Text(status)
+                .font(.system(size: 20, weight: .bold, design: .rounded))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .padding()
+        }
+        .ignoresSafeArea()
+        .statusBarHidden(true)
+        .task {
+            let cut = UserDefaults.standard.string(forKey: "adCut")
+            if cut == "gym" {
+                await AdRender().runGym { status = $0 }
+            } else if cut == "posts" {
+                await AdRender().runPosts { status = $0 }
+            } else if cut == "demo" {
+                await AdRender().runDemo(show: UserDefaults.standard.string(forKey: "adShow") ?? "magic") { status = $0 }
+            } else if cut == "vs" {
+                await AdRender().runVs { status = $0 }
+            } else {
+                await AdRender().run { status = $0 }
+            }
+        }
+    }
+}
+
+// MARK: - Copione
+
+/// I tempi dell'ad, in secondi.
+private enum Cut {
+    static let growEnd = 3.0
+    static let holdEnd = 4.0
+    static let doneEnd = 8.0
+    static let animalsEnd = 11.5
+    static let stormEnd = 14.5
+    static let worldsEnd = 17.0
+    static let total = 20.0
+
+    // Dentro "Done".
+    static let cardIn = 4.15
+    static let tap = 4.95
+    static let seed = 5.25
+    static let toastIn = 5.9
+    static let cardOut = 5.6
+}
+
+/// I tempi della seconda ad: tempesta, "Done", arcobaleno.
+private enum GymCut {
+    static let hookEnd = 2.3
+    static let leaveAt = 0.8
+    static let worseAt = 2.3
+    static let leaveEnd = 5.0
+    static let cardIn = 4.85
+    static let tap = 5.7
+    static let calm = 5.95
+    static let cardOut = 6.3
+    static let backEnd = 10.5
+    static let seedEnd = 14.5
+    static let total = 17.5
+
+    /// I giorni dell'isola: si allena fino al 69, poi sparisce fino al 74 e mezzo.
+    static let lastGood = 69
+    static let comeback = 74.6
+}
+
+/// I tempi della terza ad: schermo diviso, poi solo l'isola.
+private enum VsCut {
+    static let firstTick = 0.4
+    static let ticks = 21
+    static let tickGap = 0.24
+    static let swap = 3.0
+    static let splitEnd = 5.6
+    static let splitGone = 6.4
+    static let hero = 6.7
+    static let animals = 8.4
+    static let end = 12.0
+    static let total = 15.0
+}
+
+@MainActor
+private final class AdRender {
+    let size = CGSize(width: 360, height: 640)
+    let scale: CGFloat = 3
+    /// L'isola si disegna più grande del fotogramma: nello zoom resta nitida.
+    let skScale: CGFloat = 4
+    let fps = 30.0
+    /// Senza titoli: l'aggancio lo fa un video di reazione montato prima.
+    let clean = UserDefaults.standard.bool(forKey: "adClean")
+
+    private var cues: [[String: Any]] = []
+    private let device = MTLCreateSystemDefaultDevice()!
+    private lazy var queue = device.makeCommandQueue()!
+
+    // MARK: l'abitudine
+
+    /// 80 giorni di lettura, ognuno fatto. La data è fissa nel passato: `Sim.run(until:)` decide fin dove guardare.
+    private let start = Clock.now.addingTimeInterval(-90 * 86400).startOfDayish
+    private func at(_ day: Double) -> Date { start.addingTimeInterval(day * 86400) }
+
+    /// Il ciliegio d'oro davanti a destra: si pianta in diretta, col tocco su "Done".
+    private let heroID = "ad-hero"
+
+    private func baseHabit(id: String = "ad-reading", title: String = "Read 10 pages", land: Habitat = .forest,
+                           answers: [Double] = (0..<80).map { Double($0) + 0.4 }) -> Habit {
+        var h = Habit(id: id, title: title, question: "", kind: .build, rhythm: .daily, created: start)
+        h.curated = true
+        h.habitat = land.rawValue
+        for d in answers {
+            let t = at(d)
+            h.answers.append(Answer(day: Clock.day(t), good: true, at: t))
+        }
+        return h
+    }
+
+    /// Le piante della vetrina "sunny", piantate un po' alla volta, ognuna appena la sua casella esiste.
+    private func growthHabit() async -> Habit { await growthHabit(baseHabit(), show: .sunny) }
+
+    private func growthHabit(_ base: Habit, show: Showcase, late: [Double] = []) async -> Habit {
+        var h = base
+        _ = Island.order(seed: h.seed)
+        let spots = show.habit.placements
+        // Quando nasce ogni casella, guardando l'isola senza piante.
+        let bare = h
+        let born = await Task.detached(priority: .userInitiated) { Sim.run(bare, until: Date()).tiles }.value
+        var out: [Placement] = []
+        for (i, p) in spots.enumerated() {
+            let key = TileKey(x: p.x, y: p.y)
+            guard let tileBorn = born[key] else { continue }
+            let tileDay = tileBorn.timeIntervalSince(start) / 86400
+            let even = 1.6 + Double(i) / Double(spots.count) * 56
+            var q = p
+            let isHero = p.species == "goldcherry"
+            q.id = isHero ? heroID : "ad-\(i)"
+            q.at = isHero ? at(64.55) : at(max(tileDay + 0.15, even) + 0.5)
+            if !isHero && q.at > at(59.5) { continue }
+            out.append(q)
+        }
+        out.sort { $0.at < $1.at }
+        // Le ultime piante aspettano: si piantano in diretta, nei giorni di `late`.
+        for (k, day) in late.enumerated() where out.count > k {
+            out[out.count - 1 - k].at = at(day)
+        }
+        h.placements = out.sorted { $0.at < $1.at }
+        return h
+    }
+
+    // MARK: scene
+
+    private struct Shot {
+        let scene: WorldScene
+        let renderer: SKRenderer
+        var clock = 0.0
+        /// La telecamera ferma: l'isola resta dov'è mentre cresce, un po' più in basso per i testi.
+        var camPos: CGPoint?
+        var camScale: CGFloat?
+    }
+
+    /// Dove mettere la telecamera per vedere tutta l'isola `w`, abbassata per lasciare spazio ai titoli.
+    private func framing(_ w: World, sky: Sky, hour: Double, drop: CGFloat = 0.13) -> (CGPoint, CGFloat) {
+        let s = WorldScene.makeShowcase(size: size, sky: sky, hour: hour)
+        s.apply(w, animated: false)
+        let k = s.cam.xScale
+        return (CGPoint(x: s.cam.position.x, y: s.cam.position.y + size.height * k * drop), k)
+    }
+
+    private func shot(_ w: World, sky: Sky, hour: Double) -> Shot {
+        let s = WorldScene.makeShowcase(size: size, sky: sky, hour: hour)
+        s.apply(w, animated: false)
+        let r = SKRenderer(device: device)
+        r.scene = s
+        let (p, k) = framing(w, sky: sky, hour: hour)
+        return Shot(scene: s, renderer: r, camPos: p, camScale: k)
+    }
+
+    private func world(_ h: Habit, day: Double) async -> World {
+        let until = at(day)
+        return await Task.detached(priority: .userInitiated) { Sim.run(h, until: until) }.value
+    }
+
+    // MARK: lavoro
+
+    func run(_ report: @escaping (String) -> Void) async {
+        let dir = URL.documentsDirectory.appending(path: clean ? "ad-clean" : "ad")
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+
+        report("Simulo 80 giorni…")
+        let h = await growthHabit()
+        if UserDefaults.standard.bool(forKey: "adTest") {
+            // Prova: la stessa isola al giorno 60 in quattro configurazioni.
+            let w = await world(h, day: 60.45)
+            for (name, sz, sk) in [("screen3", screenSize, 3.0), ("ad3", size, 3.0), ("ad4", size, 4.0), ("screen4", screenSize, 4.0)] {
+                let s = WorldScene.makeShowcase(size: sz, sky: .clear, hour: 10.5)
+                s.apply(w, animated: false)
+                let r = SKRenderer(device: device)
+                r.scene = s
+                var sh = Shot(scene: s, renderer: r)
+                var img: CGImage?
+                for _ in 0..<40 { sh.clock += 1 / fps; img = render(&sh, size: sz, sk: CGFloat(sk)) }
+                if let img { try? UIImage(cgImage: img).pngData()?.write(to: dir.appending(path: "test-\(name).png")) }
+            }
+            // Prova 2: crescita animata dal giorno 20 al 30, poi elenco dei nodi enormi.
+            var g = shot(await world(h, day: 20.45), sky: .clear, hour: 10.5)
+            (g.camPos, g.camScale) = framing(await world(h, day: 72.45), sky: .clear, hour: 10.5)
+            for d in 21...30 {
+                g.scene.apply(await world(h, day: Double(d) + 0.45), animated: true)
+                for _ in 0..<2 { g.clock += 1 / fps; _ = render(&g) }
+            }
+            if let img = render(&g) {
+                try? UIImage(cgImage: img).pngData()?.write(to: dir.appending(path: "test-anim.png"))
+                let v = compose(g.scene, img, t: 1, zoom: 1, focus: CGPoint(x: 0.5, y: 0.5)) { EmptyView() }
+                let r = ImageRenderer(content: v.frame(width: size.width, height: size.height).clipped())
+                r.scale = scale
+                try? r.uiImage?.pngData()?.write(to: dir.appending(path: "test-compose.png"))
+                let sky = ImageRenderer(content: SkyView(scene: g.scene, time: 5001).frame(width: size.width, height: size.height))
+                sky.scale = 1
+                try? sky.uiImage?.pngData()?.write(to: dir.appending(path: "test-sky.png"))
+            }
+            func walk(_ n: SKNode, _ depth: Int) {
+                let f = n.calculateAccumulatedFrame()
+                if f.height > 900 || n.yScale > 2.5 || n.xScale > 2.5 {
+                    print("BIG", String(repeating: " ", count: depth), type(of: n), n.name ?? "-", "frame", Int(f.width), Int(f.height), "scale", n.xScale, n.yScale, "children", n.children.count)
+                }
+                for c in n.children { walk(c, depth + 1) }
+            }
+            walk(g.scene, 0)
+            print("CAM", g.scene.cam.position, g.scene.cam.xScale, "size", g.scene.size)
+            report("Test fatto"); print("AD TEST DONE")
+            return
+        }
+        // I giorni del time-lapse, uno per fotogramma utile.
+        var days: [Int: World] = [:]
+        for d in 1...72 { days[d] = await world(h, day: Double(d) + 0.45) }
+
+        let heroWorld = await world(h, day: 64.6)
+        // Tutte le texture del time-lapse in una volta: durante la crescita l'atlante non cambia più.
+        var wanted: [(String, () -> ArtImage)] = []
+        for d in 1...72 { wanted += WorldScene.wantedTextures(for: days[d]!) }
+        wanted += WorldScene.wantedTextures(for: heroWorld)
+        _ = Textures.pack(wanted)
+        // L'orologio dell'app segue i giorni dell'isola: germogli e alberi crescono col time-lapse.
+        func clockTo(_ w: World) { Clock.offset = w.now.timeIntervalSinceNow }
+        defer { Clock.offset = 0 }
+        clockTo(days[1]!)
+
+        var grow = shot(days[1]!, sky: .clear, hour: 10.5)
+        // La telecamera parte vicina all'isola appena nata e si allarga fino a quella finale.
+        let near = framing(days[5]!, sky: .clear, hour: 10.5, drop: 0.1)
+        let far = framing(days[72]!, sky: .clear, hour: 10.5)
+        (grow.camPos, grow.camScale) = near
+
+        var growWorld = days[1]!
+
+        // La tempesta: la stessa isola dopo qualche giorno senza leggere.
+        var stormy = await world(h, day: 72.45)
+        stormy.storm = 3
+        stormy.wither = 0.26
+        stormy.weather = .rain
+
+        // I sei mondi, simulati ora e disegnati solo quando tocca a loro: le scene condividono
+        // l'atlante delle texture, e una scena preparata in anticipo rovinerebbe quella in onda.
+        let shows = [Showcase.zen, .arctic, .savanna, .prehistoric, .farm, .magic]
+        var worldStates: [World] = []
+        for show in shows {
+            let sh = show.habit
+            _ = Island.order(seed: sh.seed)
+            worldStates.append(await Task.detached(priority: .userInitiated) { Sim.run(sh) }.value)
+        }
+        var storm: Shot?
+        var worlds: [Int: Shot] = [:]
+        var growBack = false
+        // Le inquadrature hanno rifatto l'atlante: l'isola riprende le sue texture.
+        grow.scene.apply(days[1]!, animated: false)
+        // Già assestata al primo fotogramma: l'isola appena nata si vede subito.
+        warm(&grow)
+
+        let limit = UserDefaults.standard.integer(forKey: "adFrames")
+        let count = limit > 0 ? limit : Int(Cut.total * fps)
+        var shownDay = 1
+        var heroPlanted = false
+        var lastWorld = -1
+        cue("music", 0)
+
+        for i in 0..<count {
+            let t = Double(i) / fps
+
+            // La telecamera si allarga mentre l'isola cresce.
+            let zp = ease(t / (Cut.growEnd + 0.4))
+            grow.camPos = CGPoint(x: near.0.x + (far.0.x - near.0.x) * zp, y: near.0.y + (far.0.y - near.0.y) * zp)
+            grow.camScale = near.1 * pow(far.1 / near.1, zp)
+
+            // Cosa succede nell'isola che cresce.
+            if t < Cut.growEnd {
+                let p = min(1, t / (Cut.growEnd - 0.15))
+                let d = max(1, min(60, Int((1 + 59 * pow(p, 0.9)).rounded())))
+                if d != shownDay {
+                    shownDay = d
+                    growWorld = days[d]!
+                    clockTo(growWorld)
+                    grow.scene.apply(growWorld, animated: true)
+                    if d % 4 == 0 || d == 60 { cue("tick", t, ["n": d]) }
+                }
+            } else if t >= Cut.seed && !heroPlanted {
+                heroPlanted = true
+                // Il seme in diretta: il giorno dopo, con la pianta appena messa giù.
+                growWorld = heroWorld
+                clockTo(growWorld)
+                grow.scene.apply(growWorld, animated: true)
+                cue("seed", t)
+            } else if t >= Cut.doneEnd && t < Cut.animalsEnd {
+                // Gli animali: qualche giorno in più, lento, così si vedono arrivare.
+                let p = (t - Cut.doneEnd) / (Cut.animalsEnd - Cut.doneEnd)
+                let d = 65 + Int(p * 7)
+                if d != shownDay && d <= 72 {
+                    shownDay = d
+                    growWorld = days[d]!
+                    clockTo(growWorld)
+                    grow.scene.apply(growWorld, animated: true)
+                }
+            }
+
+            let frame: AnyView
+            if t < Cut.animalsEnd {
+                grow.clock += 1 / fps
+                // Ci si avvicina al seme, poi ancora di più agli animali.
+                let zoom = t < Cut.holdEnd ? 1
+                    : t < Cut.doneEnd ? 1 + 0.35 * ease((t - Cut.holdEnd) / 1.2)
+                    : 1.35 + 0.4 * ease((t - Cut.doneEnd) / 2.5)
+                let img = render(&grow)
+                frame = AnyView(compose(grow.scene, img, t: t, zoom: zoom, focus: CGPoint(x: 0.5, y: 0.52)) { overlay(t: t, day: shownDay) })
+            } else if t < Cut.stormEnd {
+                if lastWorld != -2 {
+                    lastWorld = -2
+                    clockTo(stormy)
+                    cue("storm", t)
+                    var s = shot(stormy, sky: .thunder, hour: 16)
+                    warm(&s)
+                    storm = s
+                }
+                storm!.clock += 1 / fps
+                let img = render(&storm!)
+                let zoom = 1.08 + 0.06 * ((t - Cut.animalsEnd) / 3)
+                frame = AnyView(compose(storm!.scene, img, t: t, zoom: zoom, focus: CGPoint(x: 0.5, y: 0.55)) { overlay(t: t, day: shownDay) })
+            } else if t < Cut.worldsEnd {
+                let k = min(shows.count - 1, Int((t - Cut.stormEnd) / ((Cut.worldsEnd - Cut.stormEnd) / Double(shows.count))))
+                if k != lastWorld {
+                    lastWorld = k
+                    Clock.offset = 0
+                    cue("whoosh", t, ["n": k])
+                    var s = shot(worldStates[k], sky: shows[k].sky, hour: shows[k].hour)
+                    warm(&s)
+                    worlds[k] = s
+                }
+                worlds[k]!.clock += 1 / fps
+                let img = render(&worlds[k]!)
+                frame = AnyView(compose(worlds[k]!.scene, img, t: t, zoom: 1.04, focus: CGPoint(x: 0.5, y: 0.5)) { overlay(t: t, day: shownDay) })
+            } else {
+                if lastWorld != -3 { lastWorld = -3; cue("end", t) }
+                if !growBack {
+                    // Torna l'isola che cresceva: riprende le sue texture nell'atlante.
+                    growBack = true
+                    clockTo(growWorld)
+                    grow.scene.apply(growWorld, animated: false)
+                }
+                grow.clock += 1 / fps
+                let img = render(&grow)
+                frame = AnyView(compose(grow.scene, img, t: t, zoom: 1, focus: CGPoint(x: 0.5, y: 0.5), dim: true) { overlay(t: t, day: shownDay) })
+            }
+
+            autoreleasepool {
+                let r = ImageRenderer(content: frame.frame(width: size.width, height: size.height).clipped())
+                r.scale = scale
+                if let jpg = r.uiImage?.jpegData(compressionQuality: 0.93) {
+                    try? jpg.write(to: dir.appending(path: String(format: "%05d.jpg", i)))
+                }
+            }
+            if i % 15 == 0 {
+                report("Fotogrammi \(i)/\(count)")
+                await Task.yield()
+            }
+        }
+        cue("tap", Cut.tap)
+        cue("rare", Cut.toastIn)
+        cue("animals", Cut.doneEnd + 0.6)
+        if let data = try? JSONSerialization.data(withJSONObject: ["fps": fps, "frames": count, "cues": cues], options: .prettyPrinted) {
+            try? data.write(to: dir.appending(path: "cues.json"))
+        }
+        report("Fatto: \(count) fotogrammi\n\(dir.path)")
+        print("AD FRAMES \(count) -> \(dir.path)")
+    }
+
+
+
+
+
+    // MARK: - Post per la pagina Facebook
+
+    /// `-postSquare YES`: i post quadrati (1080×1080) invece che 4:5.
+    private var square: Bool { UserDefaults.standard.bool(forKey: "postSquare") }
+    private var postH: CGFloat { square ? 360 : 450 }
+
+    /// Un fotogramma fermo di un'isola, assestato, con la telecamera sull'isola intera.
+    private func still(_ w: World, sky: Sky, hour: Double, drop: CGFloat = 0.1) -> (WorldScene, CGImage?) {
+        var s = shot(w, sky: sky, hour: hour)
+        (s.camPos, s.camScale) = framing(w, sky: sky, hour: hour, drop: drop)
+        warm(&s)
+        return (s.scene, render(&s))
+    }
+
+    private func sim(_ show: Showcase) async -> World {
+        let h = show.habit
+        _ = Island.order(seed: h.seed)
+        return await Task.detached(priority: .userInitiated) { Sim.run(h) }.value
+    }
+
+    /// Salva una vista come PNG a 1080 di larghezza.
+    private func save<V: View>(_ v: V, _ name: String, in dir: URL, height: CGFloat? = nil) {
+        let height = height ?? postH
+        let r = ImageRenderer(content: v.frame(width: 360, height: height).clipped())
+        r.scale = 3
+        if let png = r.uiImage?.pngData() { try? png.write(to: dir.appending(path: name)) }
+    }
+
+    /// L'isola che riempie un post 4:5: la scena è 9:16, la spostiamo perché l'isola stia nel riquadro.
+    /// `center`: dove mettere il centro dell'isola nel riquadro, da 0 (in alto) a 1 (in basso).
+    private func isleBack(_ scene: WorldScene, _ img: CGImage?, zoom: CGFloat = 1.1, center: CGFloat = 0.6, height: CGFloat? = nil,
+                          rain: Double = 0) -> some View {
+        let height = height ?? postH
+        return compose(scene, img, t: 1, zoom: zoom, focus: CGPoint(x: 0.5, y: 0.55), rain: rain) { EmptyView() }
+            .frame(width: 360, height: 640)
+            // L'isola sta a circa 310 punti su 640; lo zoom la sposta intorno al fuoco (352), e il riquadro taglia al centro.
+            .offset(y: height * center - (352 + (310 - 352) * zoom) + (640 - height) / 2)
+            .frame(width: 360, height: height, alignment: .center)
+            .clipped()
+    }
+
+    private func brandTag() -> some View {
+        HStack(spacing: 6) {
+            IsleMark(size: 22)
+            Text("Isle").font(.system(size: 18, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+        }
+        .shadow(color: Color(hex: 0x0B1A2A, opacity: 0.4), radius: 6, y: 2)
+    }
+
+    func runPosts(_ report: @escaping (String) -> Void) async {
+        let dir = URL.documentsDirectory.appending(path: square ? "posts-square" : "posts")
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+
+        report("Simulo i mondi…")
+        let forest = await sim(.sunny), magic = await sim(.magic), arctic = await sim(.arctic)
+        let savanna = await sim(.savanna), prehistoric = await sim(.prehistoric), zen = await sim(.zen), farm = await sim(.farm)
+        let rainbow = await sim(.rainbow)
+
+        // Prova: l'isola intera, per misurare dove sta.
+        if UserDefaults.standard.bool(forKey: "postProbe") {
+            let (s, img) = still(zen, sky: Showcase.zen.sky, hour: Showcase.zen.hour)
+            save(compose(s, img, t: 1, zoom: 1, focus: CGPoint(x: 0.5, y: 0.55)) { EmptyView() }, "probe-zen.png", in: dir, height: 640)
+            let (s2, img2) = still(forest, sky: Showcase.sunny.sky, hour: Showcase.sunny.hour)
+            save(compose(s2, img2, t: 1, zoom: 1, focus: CGPoint(x: 0.5, y: 0.55)) { EmptyView() }, "probe-forest.png", in: dir, height: 640)
+            report("probe"); return
+        }
+
+        // 1. Meet Isle.
+        report("Post 1…")
+        do {
+            let (s, img) = still(forest, sky: Showcase.sunny.sky, hour: Showcase.sunny.hour)
+            save(ZStack(alignment: .top) {
+                isleBack(s, img, zoom: 1.0, center: 0.66)
+                VStack(spacing: 8) {
+                    brandTag()
+                    headline("Your habits,\ngrown into an island.", size: square ? 26 : 30)
+                }
+                .padding(.top, 34)
+            }, "01-meet-isle.png", in: dir)
+        }
+
+        // 2. Come funziona, 3 slide.
+        report("Post 2…")
+        do {
+            let (s, img) = still(magic, sky: Showcase.magic.sky, hour: Showcase.magic.hour)
+            let guestSp = animalByID["rabbit"] ?? animalByID[magic.residents.first!.species]!
+            let guest = Resident(id: "post", species: guestSp.id, name: "Luna", trait: .sleepy, arrived: Date(), homeX: 0, homeY: 0)
+            let light = speciesByID["lighttree"]!
+            let slides: [(String, String, AnyView)] = [
+                ("1", "Check in every day", AnyView(questionCard(t: 0))),
+                ("2", "Every check-in = a seed 🌱", AnyView(seedSheet(t: D.sheetIn + 0.8, plantSp: light).scaleEffect(square ? 0.8 : 1, anchor: .bottom).frame(width: 360, height: postH, alignment: .bottom))),
+                ("3", "Animals move in 🦊", AnyView(animalCard(guest: guest, sp: guestSp))),
+            ]
+            for (i, slide) in slides.enumerated() {
+                save(ZStack(alignment: .top) {
+                    isleBack(s, img, zoom: 1.0, center: 0.52)
+                    VStack(spacing: 4) {
+                        Text(slide.0).font(.system(size: 46, weight: .black, design: .rounded)).foregroundStyle(Theme.gold)
+                            .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
+                        headline(slide.1, size: 26)
+                    }
+                    .padding(.top, 26)
+                    VStack { Spacer(); if i != 1 { slide.2 } }
+                        .padding(.horizontal, 16).padding(.bottom, 22)
+                        .frame(width: 360, height: postH)
+                    if i == 1 { slide.2 }
+                }, "02-how-it-works-\(i + 1).png", in: dir)
+            }
+        }
+
+        // 3. I sei mondi, una slide per mondo.
+        report("Post 3…")
+        let worlds: [(Showcase, World, String, String)] = [
+            (.sunny, forest, "Forest", "Oaks, cherry trees, deer and fireflies"),
+            (.arctic, arctic, "Arctic", "Snow, auroras, seals and polar bears"),
+            (.savanna, savanna, "Savanna", "Acacias, baobabs, zebras and lions"),
+            (.prehistoric, prehistoric, "Prehistoric", "Giant ferns, amber and baby dinosaurs"),
+            (.zen, zen, "Zen garden", "Koi, lanterns and red pandas"),
+            (.farm, farm, "Farm", "Orchards, harvests and a golden hen"),
+        ]
+        var thumbs: [(String, CGImage?, WorldScene)] = []
+        for (i, w) in worlds.enumerated() {
+            let (s, img) = still(w.1, sky: w.0.sky, hour: w.0.hour)
+            thumbs.append((w.2, img, s))
+            save(ZStack(alignment: .top) {
+                isleBack(s, img, zoom: 1.0, center: 0.66)
+                VStack(spacing: 6) {
+                    Text("\(i + 1)/6").font(.system(size: 14, weight: .bold, design: .rounded)).foregroundStyle(.white.opacity(0.85))
+                        .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(.black.opacity(0.25)))
+                    headline(w.2, size: square ? 32 : 36)
+                    Text(w.3).font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.45), radius: 5, y: 2)
+                }
+                .padding(.top, 28)
+            }, "03-worlds-\(i + 1).png", in: dir)
+        }
+
+        // 4. Leggenda della settimana: la volpe a nove code.
+        report("Post 4…")
+        do {
+            let (s, img) = still(magic, sky: Showcase.magic.sky, hour: Showcase.magic.hour)
+            let fox = animalByID["ninetail"]!
+            save(ZStack(alignment: .top) {
+                isleBack(s, img, zoom: 1.0, center: 0.3)
+                Color(hex: 0x120E2A, opacity: 0.5)
+                VStack(spacing: 10) {
+                    Text("LEGEND SPOTLIGHT").font(.system(size: 14, weight: .heavy, design: .rounded)).tracking(2).foregroundStyle(Theme.gold)
+                    Image(uiImage: AnimalArt.portrait(fox, scale: 6)).resizable().scaledToFit().frame(height: square ? 120 : 190)
+                        .shadow(color: Color(hex: 0xFFD27A).opacity(0.6), radius: 24)
+                    headline(fox.name, size: 32)
+                    RarityBadge(rarity: .legendary)
+                    Text("“\(fox.blurb)”").font(.system(size: 17, weight: .medium, design: .serif)).italic()
+                        .foregroundStyle(.white).multilineTextAlignment(.center).padding(.horizontal, 30)
+                    Text("Lured by stone lanterns 🏮").font(.system(size: 15, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.9))
+                }
+                .padding(.top, 30)
+            }, "04-legend-nine-tailed-fox.png", in: dir)
+        }
+
+        // 5. Quale mondo sceglieresti?
+        report("Post 5…")
+        save(ZStack(alignment: .top) {
+            LinearGradient(colors: [Color(hex: 0x8FD3E6), Color(hex: 0xE9F6F2)], startPoint: .top, endPoint: .bottom)
+            VStack(spacing: 10) {
+                Text("Which world would\nyou pick? 👇").font(.system(size: 28, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Theme.ink).multilineTextAlignment(.center).padding(.top, 22)
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                    ForEach(Array(thumbs.enumerated()), id: \.offset) { i, th in
+                        ZStack(alignment: .topLeading) {
+                            self.compose(th.2, th.1, t: 1, zoom: 1.5, focus: CGPoint(x: 0.5, y: 0.55)) { EmptyView() }
+                                .frame(width: 360, height: 640).scaleEffect(self.square ? 0.26 : 0.31).frame(width: 108, height: self.square ? 112 : 150).clipped()
+                            Text("\(i + 1)").font(.system(size: 16, weight: .black, design: .rounded)).foregroundStyle(.white)
+                                .frame(width: 26, height: 26).background(Circle().fill(Theme.ink.opacity(0.75))).padding(6)
+                        }
+                        .overlay(alignment: .bottom) {
+                            Text(th.0).font(.system(size: 13, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                                .padding(.vertical, 4).frame(maxWidth: .infinity).background(Theme.ink.opacity(0.45))
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                }
+                .padding(.horizontal, 14)
+                Text("Tell us in the comments").font(.system(size: 15, weight: .semibold, design: .rounded)).foregroundStyle(Theme.ink.opacity(0.6))
+            }
+        }, "05-which-world.png", in: dir)
+
+        // 6. Tempesta e arcobaleno.
+        report("Post 6…")
+        do {
+            var stormy = forest
+            stormy.storm = 4; stormy.wither = 0.38; stormy.weather = .rain
+            let (s1, i1) = still(stormy, sky: .thunder, hour: 16)
+            let (s2, i2) = still(rainbow, sky: Showcase.rainbow.sky, hour: Showcase.rainbow.hour)
+            let half: (WorldScene, CGImage?, String, Bool) -> AnyView = { sc, im, label, rain in
+                AnyView(ZStack(alignment: .top) {
+                    self.isleBack(sc, im, zoom: 1.0, center: 0.62, height: self.postH / 2, rain: rain ? 1 : 0)
+                    self.headline(label, size: 24).padding(.top, 12)
+                })
+            }
+            save(VStack(spacing: 0) {
+                half(s1, i1, "Skip your habit… ⛈️", true)
+                half(s2, i2, "…show up, and it blooms 🌈", false)
+            }, "06-storm-and-rainbow.png", in: dir)
+        }
+
+        // 7. Sfondo per il telefono: l'artico con l'aurora, 9:16.
+        report("Post 7…")
+        do {
+            let (s, img) = still(arctic, sky: Showcase.arctic.sky, hour: Showcase.arctic.hour, drop: 0.02)
+            save(ZStack(alignment: .bottom) {
+                compose(s, img, t: 1, zoom: 1.55, focus: CGPoint(x: 0.5, y: 0.5)) { EmptyView() }
+                brandTag().opacity(0.85).padding(.bottom, 30)
+            }, "07-wallpaper-aurora.png", in: dir, height: 640)
+        }
+
+        // 8. Il consiglio con la scienza dietro.
+        report("Post 8…")
+        do {
+            let (s, img) = still(zen, sky: Showcase.zen.sky, hour: Showcase.zen.hour)
+            save(VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: square ? 7 : 12) {
+                    Text("HABIT TIP").font(.system(size: 13, weight: .heavy, design: .rounded)).tracking(2).foregroundStyle(Theme.deep)
+                    Text("Decide **when** and **where** you'll do it.")
+                        .font(.system(size: square ? 21 : 26, weight: .bold, design: .serif)).foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Across 94 studies, people who planned the exact moment of a new habit were far more likely to actually do it.")
+                        .font(.system(size: square ? 12.5 : 14)).foregroundStyle(Theme.ink.opacity(0.8))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Try: “After dinner, I'll read 10 pages on the couch.”")
+                        .font(.system(size: square ? 12.5 : 14, weight: .semibold)).foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(square ? 8 : 10).background(RoundedRectangle(cornerRadius: 12).fill(.white))
+                    Text("Gollwitzer & Sheeran, 2006").font(.system(size: 12)).foregroundStyle(Theme.muted)
+                }
+                .padding(.horizontal, 22).padding(.top, square ? 18 : 26)
+                .frame(width: 360, height: postH * 0.67, alignment: .topLeading)
+                .background(Color(hex: 0xF6F1E7))
+                isleBack(s, img, zoom: 1.0, center: 0.75, height: postH * 0.33)
+            }, "08-habit-tip.png", in: dir)
+        }
+
+        report("Fatto: post in\n\(dir.path)")
+    }
+
+    // MARK: - Demo dell'app: un'isola curata, l'interfaccia vera, un dito che tocca
+
+    /// `-adHabit gym`: la stessa demo con la palestra invece della lettura.
+    private var gym: Bool { UserDefaults.standard.string(forKey: "adHabit") == "gym" }
+
+    private enum D {
+        static let tapDone = 1.15, cardSwap = 1.4, tapPlant = 2.15, sheetIn = 2.4, tapCard = 3.25
+        static let sheetOut = 3.5, tapTile = 4.3, toast = 4.75, arrive = 5.8, banner = 6.3
+        static let tapAnimal = 9.0, cardIn = 9.15, end = 11.4, total = 13.6
+    }
+
+    func runDemo(show name: String, _ report: @escaping (String) -> Void) async {
+        let dir = URL.documentsDirectory.appending(path: "ad-demo-\(name)\(gym ? "-gym" : "")")
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let show: Showcase = name == "aurora" ? .arctic : .magic
+        let plantID = name == "aurora" ? "icecastle" : "lighttree"
+
+        report("Preparo l'isola…")
+        var h = show.habit
+        h.title = "Reading"
+        _ = Island.order(seed: h.seed)
+        let t0 = Clock.now
+        let base = h
+        let w0 = await Task.detached(priority: .userInitiated) { Sim.run(base, until: t0) }.value
+
+        // Una casella libera davanti, sul sentiero: lì si pianta il seme.
+        let taken = Set(w0.elements.map(\.tile))
+        let candidates = [TileKey(x: 4, y: 4), TileKey(x: 3, y: 3), TileKey(x: 5, y: 5), TileKey(x: 4, y: 5), TileKey(x: 5, y: 4),
+                          TileKey(x: 3, y: 4), TileKey(x: 4, y: 3), TileKey(x: 2, y: 2), TileKey(x: 6, y: 6)]
+        let tile = candidates.first { w0.tiles[$0] != nil && !taken.contains($0) } ?? TileKey(x: 4, y: 4)
+        h.placements.append(Placement(id: "demo-plant", species: plantID, rare: true, x: tile.x, y: tile.y, at: t0.addingTimeInterval(300)))
+        let planted = h
+        let w1 = await Task.detached(priority: .userInitiated) { Sim.run(planted, until: t0.addingTimeInterval(600)) }.value
+
+        // Un ospite nuovo, che arriva camminando: una copia di un animale con il nome.
+        let named = w1.residents.filter { animalByID[$0.species]?.named == true }
+        let pick = named.first { ["fox", "deer", "rabbit", "squirrel", "hedgehog", "owl", "arcticfox", "seal", "fawn"].contains($0.species) } ?? named.first ?? w1.residents[0]
+        let guest = Resident(id: "demo-guest", species: pick.species, name: name == "aurora" ? "Snowball" : "Luna", trait: pick.trait,
+                             arrived: t0.addingTimeInterval(900), homeID: pick.homeID, homeX: pick.homeX, homeY: pick.homeY, lure: pick.lure)
+        var w2 = w1
+        w2.residents.append(guest)
+        w2.now = t0.addingTimeInterval(1000)
+        let sp = animalByID[guest.species]!
+        let plantSp = speciesByID[plantID]!
+
+        _ = Textures.pack(WorldScene.wantedTextures(for: w2))
+        // Dove l'app mette davvero la pianta: lì si accende la casella e lì tocca il dito.
+        let probe = WorldScene.makeShowcase(size: size, sky: show.sky, hour: show.hour)
+        probe.apply(w1, animated: false)
+        func find<N: SKNode>(_ root: SKNode, _ type: N.Type, _ ok: (N) -> Bool) -> N? {
+            for c in root.children {
+                if let n = c as? N, ok(n) { return n }
+                if let n = find(c, type, ok) { return n }
+            }
+            return nil
+        }
+        let plantPoint: CGPoint = {
+            // Le piante stanno nel punto del loro elemento, non nell'angolo della casella.
+            if let e = w1.elements.first(where: { $0.id == "demo-plant" }) { return Iso.point(e.x, e.y) }
+            guard let n = find(probe, ElementNode.self, { $0.el.id == "demo-plant" }) else { return Iso.point(Double(tile.x), Double(tile.y)) }
+            return n.parent.map { probe.convert(n.position, from: $0) } ?? n.position
+        }()
+        var isle = shot(w0, sky: show.sky, hour: show.hour)
+        (isle.camPos, isle.camScale) = framing(w0, sky: show.sky, hour: show.hour, drop: 0.1)
+        isle.scene.apply(w0, animated: false)
+        warm(&isle)
+
+        let limit = UserDefaults.standard.integer(forKey: "adFrames")
+        let count = limit > 0 ? limit : Int(D.total * fps)
+        var stage = 0
+        cue("music", 0, ["file": "Music/forest.m4a", "volume": 0.4])
+        cue("sfx", D.tapDone, ["file": "Sounds/done.m4a", "volume": 0.6])
+        cue("sfx", D.tapPlant, ["file": "Sounds/pick-1.m4a", "volume": 0.5])
+        cue("sfx", D.tapCard, ["file": "Sounds/pick-3.m4a", "volume": 0.5])
+        cue("sfx", D.tapTile, ["file": "Sounds/seed-land.m4a", "volume": 0.6])
+        cue("sfx", D.tapTile + 0.12, ["file": "Sounds/seed-grow.m4a", "volume": 0.5])
+        cue("sfx", D.toast, ["file": "Sounds/rare.m4a", "volume": 0.5])
+        cue("sfx", D.arrive, ["file": "Sounds/fox-in.m4a", "volume": 0.6])
+        cue("sfx", D.arrive + 1.0, ["file": "Sounds/v-\(guest.species).m4a", "volume": 0.7])
+        cue("sfx", D.cardIn + 0.1, ["file": "Sounds/v-\(guest.species).m4a", "volume": 0.7])
+        cue("sfx", D.end, ["file": "Sounds/title.m4a", "volume": 0.8])
+
+        var animalAt = CGPoint(x: size.width / 2, y: size.height * 0.5)
+        for i in 0..<count {
+            let t = Double(i) / fps
+            if stage == 0 && t >= D.tapTile { stage = 1; isle.scene.apply(w1, animated: true) }
+            if stage == 1 && t >= D.arrive { stage = 2; isle.scene.apply(w2, animated: true) }
+
+            isle.clock += 1 / fps
+            let img = render(&isle)
+            /// Dove cade un punto della scena, prima dello zoom.
+            func raw(_ p: CGPoint) -> CGPoint {
+                let k = isle.scene.cam.xScale, c = isle.scene.cam.position
+                return CGPoint(x: (p.x - c.x) / k + size.width / 2, y: size.height / 2 - (p.y - c.y) / k)
+            }
+            // Lo zoom: l'isola grande, poi sulla casella del seme, poi sull'animale che arriva.
+            let center = CGPoint(x: size.width * 0.5, y: size.height * 0.5)
+            let tileRaw = raw(plantPoint)
+            let onTile = ease((t - D.sheetOut) / 0.6) * (1 - ease((t - D.arrive + 0.4) / 0.8))
+            let onAnimal = ease((t - D.arrive + 0.4) / 0.8)
+            let zoom: CGFloat = 1.22 + 0.5 * onTile + 0.2 * onAnimal
+            let focus = CGPoint(x: center.x + (tileRaw.x - center.x) * onTile, y: center.y + (tileRaw.y - center.y) * onTile)
+            func screen(_ p: CGPoint) -> CGPoint {
+                let s = raw(p)
+                return CGPoint(x: focus.x + (s.x - focus.x) * zoom, y: focus.y + (s.y - focus.y) * zoom)
+            }
+            let tileAt = screen(plantPoint)
+            let tileScale = zoom / isle.scene.cam.xScale
+            if t < D.tapAnimal, let n = find(isle.scene, AnimalNode.self, { $0.info.id == "demo-guest" }) {
+                let p = n.parent.map { isle.scene.convert(n.position, from: $0) } ?? n.position
+                animalAt = screen(CGPoint(x: p.x, y: p.y + 10))
+            }
+            let counts = (plants: w2.elements.filter { if case .plant = $0.kind { return true } else { return false } }.count,
+                          animals: (t >= D.arrive ? w2 : w1).residents.count)
+
+            let frame = ZStack(alignment: .top) {
+                compose(isle.scene, img, t: t, zoom: zoom, focus: CGPoint(x: focus.x / size.width, y: focus.y / size.height),
+                        dim: t >= D.end, dimFrom: D.end) { EmptyView() }
+                if t < D.end {
+                    demoChrome(t: t, plants: counts.plants, animals: counts.animals, skyName: show.sky.name, tileAt: tileAt, tileScale: tileScale,
+                               plantSp: plantSp, guest: guest, sp: sp, animalAt: animalAt)
+                } else {
+                    endCard(t: t, from: D.end)
+                }
+            }
+
+            autoreleasepool {
+                let r = ImageRenderer(content: frame.frame(width: size.width, height: size.height).clipped())
+                r.scale = scale
+                if let jpg = r.uiImage?.jpegData(compressionQuality: 0.93) {
+                    try? jpg.write(to: dir.appending(path: String(format: "%05d.jpg", i)))
+                }
+            }
+            if i % 15 == 0 { report("Fotogrammi \(i)/\(count)"); await Task.yield() }
+        }
+        if let data = try? JSONSerialization.data(withJSONObject: ["fps": fps, "frames": count, "cues": cues], options: .prettyPrinted) {
+            try? data.write(to: dir.appending(path: "cues.json"))
+        }
+        report("Fatto: \(count) fotogrammi\n\(dir.path)")
+    }
+
+    /// L'interfaccia dell'isola come nell'app, più le didascalie dei passi e il dito.
+    @ViewBuilder private func demoChrome(t: Double, plants: Int, animals: Int, skyName: String, tileAt: CGPoint, tileScale: CGFloat,
+                                         plantSp: Species, guest: Resident, sp: AnimalSpecies, animalAt: CGPoint) -> some View {
+        let W = size.width, Hh = size.height
+        ZStack(alignment: .top) {
+            // Didascalia del passo, in alto.
+            Group {
+                if t < D.cardSwap { stepCaption(gym ? "Worked out? Tap Done 💪" : "Read today? Tap Done 📖", t: t, from: 0.15) }
+                else if t < D.sheetOut { stepCaption("Every check-in = a seed 🌱", t: t, from: D.cardSwap) }
+                else if t < D.arrive { stepCaption("Plant it on your island ✨", t: t, from: D.sheetOut) }
+                else if t < D.cardIn { stepCaption("Animals move in 🦊", t: t, from: D.arrive) }
+                else { stepCaption("Each one has a name & a story 💛", t: t, from: D.cardIn) }
+            }
+            .padding(.top, 62)
+
+            // La casella accesa dove piantare.
+            if t >= D.sheetOut && t < D.tapTile + 0.2 {
+                let pulse = 0.55 + 0.45 * sin((t - D.sheetOut) * 7)
+                Diamond()
+                    .stroke(.white.opacity(0.95), lineWidth: 2)
+                    .background(Diamond().fill(.white.opacity(0.25 * pulse)))
+                    .frame(width: 64 * tileScale, height: 32 * tileScale)
+                    .position(tileAt)
+            }
+
+            // Scintille dove spunta la pianta.
+            if t >= D.tapTile && t < D.tapTile + 1.0 {
+                sparkles(t: t - D.tapTile).position(tileAt)
+            }
+
+            // In basso: la domanda, poi il seme, poi dove piantarlo.
+            VStack {
+                Spacer()
+                if t < D.cardSwap {
+                    questionCard(t: t)
+                } else if t < D.sheetIn + 0.05 {
+                    plantButton(t: t)
+                } else if t >= D.sheetOut && t < D.tapTile {
+                    whereCard(plantSp: plantSp)
+                } else if t >= D.toast && t < D.arrive {
+                    toast("✨ Rare \(plantSp.displayName(rare: true))!", t: t, from: D.toast)
+                }
+            }
+            .padding(.horizontal, 16).padding(.bottom, 26)
+            .frame(width: W, height: Hh)
+
+            // Il foglio dei semi.
+            if t >= D.sheetIn && t < D.sheetOut + 0.3 {
+                seedSheet(t: t, plantSp: plantSp)
+            }
+
+            // L'avviso dell'arrivo, come in cima all'isola.
+            if t >= D.banner && t < D.cardIn {
+                HStack(spacing: 10) {
+                    Image(systemName: "leaf.fill").foregroundStyle(Theme.green)
+                    Text("\(guest.name) arrived, a \(sp.name).").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 12)
+                .surface(18)
+                .padding(.horizontal, 16)
+                .padding(.top, 150)
+                .opacity(min(1, (t - D.banner) / 0.2))
+                .offset(y: (1 - spring((t - D.banner) / 0.5)) * -20)
+            }
+
+            // La scheda dell'animale.
+            if t >= D.cardIn {
+                VStack { Spacer(); animalCard(guest: guest, sp: sp) }
+                    .padding(.horizontal, 14).padding(.bottom, 24)
+                    .frame(width: W, height: Hh)
+                    .offset(y: (1 - spring((t - D.cardIn) / 0.55)) * 260)
+            }
+
+            // Il dito.
+            ForEach([(D.tapDone, CGPoint(x: W - 70, y: Hh - 56)), (D.tapPlant, CGPoint(x: W / 2, y: Hh - 56)),
+                     (D.tapCard, CGPoint(x: W * 0.29, y: Hh - 175)), (D.tapTile, tileAt), (D.tapAnimal, animalAt)], id: \.0) { tap in
+                self.finger(t: t, at: tap.0, point: tap.1)
+            }
+        }
+        .frame(width: W, height: Hh, alignment: .top)
+    }
+
+    private func sparkles(t: Double) -> some View {
+        let p = min(1, t / 1.0)
+        return ZStack {
+            ForEach(0..<16, id: \.self) { k in
+                let a = Double(k) / 16 * 2 * .pi + Double(k % 3) * 0.2
+                let r = 14 + 70 * self.ease(p) * (0.7 + 0.3 * Double(k % 4) / 3)
+                Image(systemName: "sparkle")
+                    .font(.system(size: CGFloat(10 + (k % 3) * 4), weight: .bold))
+                    .foregroundStyle(k % 2 == 0 ? Theme.gold : .white)
+                    .offset(x: cos(a) * r, y: sin(a) * r * 0.75 - 30 * p)
+                    .opacity(1 - p)
+            }
+            Circle().stroke(.white.opacity(0.9 * (1 - p)), lineWidth: 3)
+                .frame(width: 30 + 120 * ease(p), height: (30 + 120 * ease(p)) * 0.6)
+        }
+    }
+
+    private func stepCaption(_ s: String, t: Double, from: Double) -> some View {
+        let p = spring((t - from) / 0.4)
+        return headline(s, size: 25)
+            .scaleEffect(0.9 + 0.1 * p)
+            .opacity(min(1, (t - from) / 0.15))
+            .padding(.horizontal, 16)
+    }
+
+    private func finger(t: Double, at: Double, point: CGPoint) -> some View {
+        let dt = t - at
+        let visible = dt > -0.3 && dt < 0.45
+        let press = dt >= 0 && dt < 0.12
+        return ZStack {
+            if dt >= 0 && dt < 0.45 {
+                Circle().stroke(.white.opacity(0.8 * (1 - dt / 0.45)), lineWidth: 2.5)
+                    .frame(width: 34 + 50 * dt / 0.45, height: 34 + 50 * dt / 0.45)
+            }
+            Circle().fill(.white.opacity(0.55)).frame(width: 34, height: 34)
+                .overlay(Circle().stroke(.black.opacity(0.15), lineWidth: 1))
+                .scaleEffect(press ? 0.8 : 1)
+        }
+        .opacity(visible ? min(1, (dt + 0.3) / 0.15) * (dt > 0.25 ? max(0, 1 - (dt - 0.25) / 0.2) : 1) : 0)
+        .position(point)
+    }
+
+    private func questionCard(t: Double) -> some View {
+        let pressed = t >= D.tapDone && t < D.tapDone + 0.12
+        return HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(gym ? "Did you work out today?" : "Did you read today?").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.ink)
+                Label("Bonus seed in 3 days", systemImage: "sparkles").font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.gold.mix(with: Theme.ink, by: 0.25))
+            }
+            Spacer(minLength: 0)
+            Label("Done", systemImage: "checkmark")
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .background(AccentFill().clipShape(Capsule()))
+                .overlay(Capsule().stroke(.white.opacity(0.75), lineWidth: 1))
+                .shadow(color: Color(hex: 0x7A5CFF).opacity(0.3), radius: 8, y: 4)
+                .scaleEffect(pressed ? 0.92 : 1)
+        }
+        .padding(.leading, 18).padding(.trailing, 8).padding(.vertical, 9)
+        .surface(18)
+    }
+
+    private func plantButton(t: Double) -> some View {
+        let p = spring((t - D.cardSwap) / 0.45)
+        let pressed = t >= D.tapPlant && t < D.tapPlant + 0.12
+        return VStack(spacing: 10) {
+            Text("Done! The island grows.").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink)
+                .padding(.horizontal, 12).padding(.vertical, 6).surface(12)
+            HStack(spacing: 8) {
+                Image(uiImage: Thumbs.seed).resizable().scaledToFit().frame(width: 20, height: 20)
+                Text("Plant your seed").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 14)
+            .background(AccentFill().clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)))
+            .scaleEffect(pressed ? 0.95 : 1)
+        }
+        .scaleEffect(0.9 + 0.1 * p).opacity(min(1, p * 1.5))
+    }
+
+    private func seedSheet(t: Double, plantSp: Species) -> some View {
+        let inP = spring((t - D.sheetIn) / 0.5)
+        let outP = ease((t - D.sheetOut) / 0.3)
+        let picked = t >= D.tapCard
+        let other = speciesByID[plantSp.id == "lighttree" ? "wisteria" : "snowfir"] ?? plantSp
+        return VStack(alignment: .leading, spacing: 10) {
+            Capsule().fill(Theme.muted.opacity(0.4)).frame(width: 40, height: 5).frame(maxWidth: .infinity)
+            Text("What will you plant?").font(.system(size: 24, weight: .bold)).foregroundStyle(Theme.ink)
+            Text("You have a seed. Pick what grows.").font(.system(size: 14)).foregroundStyle(Theme.muted)
+            HStack(spacing: 12) {
+                seedCard(plantSp, rare: true, highlight: picked)
+                seedCard(other, rare: false, highlight: false)
+            }
+        }
+        .padding(20)
+        .background(RoundedRectangle(cornerRadius: 30, style: .continuous).fill(Theme.cream))
+        .frame(width: size.width, height: size.height, alignment: .bottom)
+        .offset(y: (1 - inP) * 340 + outP * 340)
+    }
+
+    private func seedCard(_ s: Species, rare: Bool, highlight: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Image(uiImage: Thumbs.plant(s.id, rare: rare)).resizable().scaledToFit()
+                .frame(height: 74).frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .background(RoundedRectangle(cornerRadius: 14).fill(Color(hex: 0xE8EFE6)))
+            Text(s.displayName(rare: rare)).font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.7)
+            RarityBadge(rarity: s.rarity, compact: true)
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 18).fill(.white))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(highlight ? Theme.gold : .clear, lineWidth: 3))
+        .scaleEffect(highlight ? 0.97 : 1)
+    }
+
+    private func whereCard(plantSp: Species) -> some View {
+        HStack(spacing: 12) {
+            Image(uiImage: Thumbs.plant(plantSp.id, rare: true)).resizable().scaledToFit().frame(width: 40, height: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Where do you want to plant it?").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.ink)
+                Text("Tap a lit tile.").font(.system(size: 13)).foregroundStyle(Theme.muted)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(14).surface(20)
+    }
+
+    private func animalCard(guest: Resident, sp: AnimalSpecies) -> some View {
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 14) {
+                    Image(uiImage: Thumbs.animal(sp, known: true)).resizable().scaledToFit().frame(width: 64, height: 64)
+                        .background(Theme.cream, in: Circle())
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(guest.name).font(.system(size: 22, weight: .bold)).foregroundStyle(Theme.ink)
+                        HStack(spacing: 6) {
+                            Chip(text: sp.name, color: Theme.deep)
+                            Chip(text: guest.trait.label(feminine: sp.feminine), color: Theme.peach)
+                        }
+                    }
+                }
+                Label("Just arrived", systemImage: "eye.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.deep)
+                Text(sp.blurb).font(.system(size: 15)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    // MARK: - Terza ad: "Normal habit tracker vs. mine"
+
+    func runVs(_ report: @escaping (String) -> Void) async {
+        let dir = URL.documentsDirectory.appending(path: "ad-vs")
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+
+        report("Simulo l'artico…")
+        let base = baseHabit(id: "ad-vs", title: "Read", land: .arctic)
+        let h = await growthHabit(base, show: .arctic, late: [64.55])
+        var days: [Int: World] = [:]
+        for d in 1...72 { days[d] = await world(h, day: Double(d) + 0.45) }
+        let heroWorld = await world(h, day: 64.6)
+
+        var wanted: [(String, () -> ArtImage)] = []
+        for d in 1...72 { wanted += WorldScene.wantedTextures(for: days[d]!) }
+        wanted += WorldScene.wantedTextures(for: heroWorld)
+        _ = Textures.pack(wanted)
+        func clockTo(_ w: World) { Clock.offset = w.now.timeIntervalSinceNow }
+        defer { Clock.offset = 0 }
+
+        let sky = Sky.aurora, hour = 23.5
+        clockTo(days[1]!)
+        var isle = shot(days[1]!, sky: sky, hour: hour)
+        let near = framing(days[6]!, sky: sky, hour: hour, drop: 0.08)
+        let far = framing(days[72]!, sky: sky, hour: hour)
+        isle.scene.apply(days[1]!, animated: false)
+        (isle.camPos, isle.camScale) = near
+        warm(&isle)
+
+        let limit = UserDefaults.standard.integer(forKey: "adFrames")
+        let count = limit > 0 ? limit : Int(VsCut.total * fps)
+        var shownDay = 1
+        var heroDone = false
+        var lastTicks = 0
+
+        cue("music", 0, ["file": "Music/arctic.m4a", "volume": 0.42])
+        cue("sfx", VsCut.splitEnd, ["file": "Sounds/cloud-2.m4a", "volume": 0.6, "length": 1.2, "fade": 0.5])
+        cue("sfx", VsCut.hero, ["file": "Sounds/seed-land.m4a", "volume": 0.55])
+        cue("sfx", VsCut.hero + 0.2, ["file": "Sounds/rare.m4a", "volume": 0.5])
+        cue("sfx", VsCut.animals + 0.3, ["file": "Sounds/fox-in.m4a", "volume": 0.6])
+        cue("sfx", VsCut.animals + 0.9, ["file": "Sounds/v-seal.m4a", "volume": 0.7])
+        cue("sfx", VsCut.animals + 1.7, ["file": "Sounds/v-arcticfox.m4a", "volume": 0.6])
+        cue("sfx", VsCut.animals + 2.5, ["file": "Sounds/v-polarbear.m4a", "volume": 0.6])
+        cue("sfx", VsCut.end, ["file": "Sounds/title.m4a", "volume": 0.8])
+
+        for i in 0..<count {
+            let t = Double(i) / fps
+            let ticks = min(VsCut.ticks, max(0, Int((t - VsCut.firstTick) / VsCut.tickGap) + 1))
+            if ticks > lastTicks {
+                // Sopra un clic spento, sotto una nota che sale.
+                cue("sfx", t, ["file": "Sounds/pick-0.m4a", "volume": 0.3])
+                cue("sfx", t + 0.02, ["file": "Sounds/step-\(min(16, 1 + ticks * 15 / VsCut.ticks)).m4a", "volume": 0.45])
+                lastTicks = ticks
+            }
+
+            // L'isola segue le spunte: 21 spunte, 60 giorni.
+            var target = shownDay
+            if t < VsCut.splitEnd {
+                target = max(1, min(60, 1 + ticks * 59 / VsCut.ticks))
+            } else if t >= VsCut.animals && t < VsCut.end {
+                target = 65 + Int((t - VsCut.animals) / (VsCut.end - VsCut.animals) * 7)
+            }
+            if t >= VsCut.hero && !heroDone {
+                heroDone = true
+                clockTo(heroWorld)
+                isle.scene.apply(heroWorld, animated: true)
+            }
+            if target != shownDay && target <= 72 {
+                shownDay = target
+                clockTo(days[target]!)
+                isle.scene.apply(days[target]!, animated: true)
+            }
+
+            let zp = ease(t / (VsCut.splitEnd + 0.4))
+            isle.camPos = CGPoint(x: near.0.x + (far.0.x - near.0.x) * zp, y: near.0.y + (far.0.y - near.0.y) * zp)
+            isle.camScale = near.1 * pow(far.1 / near.1, zp)
+            isle.clock += 1 / fps
+            let img = render(&isle)
+
+            // Lo schermo diviso si chiude e l'isola prende tutto.
+            let open = ease((t - VsCut.splitEnd) / (VsCut.splitGone - VsCut.splitEnd))
+            let split: CGFloat = 300 * (1 - open)
+            let zoom: CGFloat = t < VsCut.animals ? 1 : 1 + 0.3 * ease((t - VsCut.animals) / 2.6)
+            let frame = vsFrame(isle.scene, img, t: t, split: split, open: open, zoom: zoom, ticks: ticks, day: shownDay)
+
+            autoreleasepool {
+                let r = ImageRenderer(content: frame.frame(width: size.width, height: size.height).clipped())
+                r.scale = scale
+                if let jpg = r.uiImage?.jpegData(compressionQuality: 0.93) {
+                    try? jpg.write(to: dir.appending(path: String(format: "%05d.jpg", i)))
+                }
+            }
+            if i % 15 == 0 {
+                report("Fotogrammi \(i)/\(count)")
+                await Task.yield()
+            }
+        }
+        if let data = try? JSONSerialization.data(withJSONObject: ["fps": fps, "frames": count, "cues": cues], options: .prettyPrinted) {
+            try? data.write(to: dir.appending(path: "cues.json"))
+        }
+        report("Fatto: \(count) fotogrammi\n\(dir.path)")
+    }
+
+    private func vsFrame(_ scene: WorldScene, _ img: CGImage?, t: Double, split: CGFloat, open: Double,
+                         zoom: CGFloat, ticks: Int, day: Int) -> some View {
+        // Nella metà di sotto l'isola è più piccola e scesa al centro della sua metà.
+        let s = 0.92 + 0.08 * open
+        let dy = 140 * (1 - open)
+        return ZStack(alignment: .top) {
+            ZStack {
+                SkyView(scene: scene, time: 5000 + t)
+                if let img {
+                    Image(uiImage: UIImage(cgImage: img, scale: skScale, orientation: .up))
+                        .resizable()
+                        .colorMultiply(Color(uiColor: scene.light.color))
+                        .scaleEffect(s * zoom, anchor: UnitPoint(x: 0.5, y: 0.52))
+                        .offset(y: dy)
+                }
+                LinearGradient(stops: [.init(color: Color(hex: 0x0E2236, opacity: 0.38), location: 0),
+                                       .init(color: .clear, location: 0.36),
+                                       .init(color: .clear, location: 0.7),
+                                       .init(color: Color(hex: 0x0E2236, opacity: 0.3), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                if t >= VsCut.end { Color(hex: 0x0E2236, opacity: 0.38 * ease((t - VsCut.end) / 0.5)) }
+            }
+            .frame(width: size.width, height: size.height)
+            .mask(alignment: .top) {
+                Rectangle().padding(.top, split)
+            }
+
+            if split > 1 {
+                // Il pannello scivola via verso l'alto, intero.
+                boringPanel(t: t, ticks: ticks, height: 300, fade: open)
+                    .offset(y: split - 300)
+                // Le etichette delle due metà.
+                chip("🏝️ Mine", dark: true)
+                    .padding(.top, split + 12)
+                    .frame(width: size.width, alignment: .leading)
+                    .padding(.leading, 14)
+                    .opacity(1 - open)
+            }
+            vsText(t: t, split: split)
+        }
+        .frame(width: size.width, height: size.height, alignment: .top)
+    }
+
+    private func chip(_ s: String, dark: Bool) -> some View {
+        Text(s)
+            .font(.system(size: 14, weight: .heavy, design: .rounded))
+            .foregroundStyle(dark ? .white : Color(hex: 0x6B7078))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(dark ? Color.black.opacity(0.35) : Color(hex: 0xE3E4E8)))
+    }
+
+    /// L'app di abitudini qualunque: grigia, piatta, solo spunte.
+    private func boringPanel(t: Double, ticks: Int, height: CGFloat, fade: Double) -> some View {
+        let rows = [("📖", "Read"), ("💪", "Gym"), ("💧", "Water")]
+        let dayN = min(60, 1 + ticks * 59 / VsCut.ticks)
+        return ZStack(alignment: .top) {
+            Color(hex: 0xF1F2F4)
+            VStack(alignment: .leading, spacing: 10) {
+                Spacer().frame(height: 128)
+                HStack {
+                    chip("😐 Normal habit tracker", dark: false)
+                    Spacer()
+                    Text("Day \(dayN)")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Color(hex: 0x9097A0))
+                        .monospacedDigit()
+                }
+                VStack(spacing: 10) {
+                    ForEach(0..<3, id: \.self) { r in
+                        HStack(spacing: 8) {
+                            Text(rows[r].0).font(.system(size: 15)).grayscale(1).opacity(0.7)
+                            Text(rows[r].1)
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(Color(hex: 0x6B7078))
+                                .frame(width: 52, alignment: .leading)
+                            ForEach(0..<7, id: \.self) { c in
+                                let filled = c * 3 + r < ticks
+                                ZStack {
+                                    Circle().stroke(Color(hex: 0xC9CCD1), lineWidth: 1.5)
+                                    if filled {
+                                        Circle().fill(Color(hex: 0xA3A8AF))
+                                        Image(systemName: "checkmark")
+                                            .font(.system(size: 9, weight: .bold))
+                                            .foregroundStyle(.white)
+                                    }
+                                }
+                                .frame(width: 22, height: 22)
+                            }
+                        }
+                    }
+                }
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 12).fill(.white))
+            }
+            .padding(.horizontal, 16)
+        }
+        .frame(width: size.width, height: height, alignment: .top)
+        .clipped()
+        .saturation(1 - fade)
+        .opacity(1 - fade * 0.4)
+    }
+
+    @ViewBuilder private func vsText(t: Double, split: CGFloat) -> some View {
+        if t < VsCut.splitEnd {
+            // Sopra la metà chiara: testo scuro.
+            Text(t < VsCut.swap ? "Normal habit tracker\nvs. mine 👀" : "Same habits.\nVery different vibe.")
+                .font(.system(size: 28, weight: .heavy, design: .rounded))
+                .foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.center)
+                .padding(.top, 52)
+                .frame(width: size.width)
+        } else if t < VsCut.animals {
+            caption("Every check-in\ngrows your island 🌱", t: t, from: VsCut.splitEnd + 0.3)
+            if t >= VsCut.hero + 0.3 { toast("✨ A rare plant just bloomed!", t: t, from: VsCut.hero + 0.3).padding(.top, 440) }
+        } else if t < VsCut.end {
+            caption("Animals move in.\nAuroras show up ✨", t: t, from: VsCut.animals)
+            if t >= VsCut.animals + 1.2 { toast("🦭 New neighbors moved in!", t: t, from: VsCut.animals + 1.2).padding(.top, 450) }
+        } else {
+            endCard(t: t, from: VsCut.end, tagline: "The habit tracker you'll\nactually want to open.")
+        }
+    }
+
+    // MARK: - Seconda ad: "My island after I skipped the gym"
+
+    /// I testi della storia: palestra (savana) o lettura (foresta). `-adHabit read`, `-adHook "riga 1|riga 2"`,
+    /// `-adClean YES` senza aggancio (lo fa una reazione davanti), `-adTag x` per la cartella.
+    private struct Story {
+        let read: Bool
+        var land: Habitat { read ? .forest : .savanna }
+        var show: Showcase { read ? .sunny : .savanna }
+        var title: String { read ? "Read 10 pages" : "Go to the gym" }
+        var icon: String { read ? "📖" : "💪" }
+        var hook: String
+        var calm: String { read ? "One chapter.\nThat's all it takes 🌈" : "One workout.\nThat's all it takes 🌈" }
+        var seed: String { read ? "Every page\nplants a seed 🌱" : "Every workout\nplants a seed 🌱" }
+        var back: String { read ? "🦊 They came back!" : "🦓 They came back!" }
+        var music: String { read ? "Music/forest.m4a" : "Music/savanna.m4a" }
+        var calls: [String] { read ? ["v-fox", "v-deer", "v-hedgehog"] : ["v-zebra", "v-giraffe", "v-elephant"] }
+        let custom: Bool
+
+        static var current: Story {
+            let d = UserDefaults.standard
+            let read = d.string(forKey: "adHabit") == "read"
+            let given = d.string(forKey: "adHook")?.replacingOccurrences(of: "|", with: "\n")
+            let base = read ? "I skipped reading for a week…\nlook at my island 😭" : "My island after I skipped\nthe gym all week 😭"
+            return Story(read: read, hook: given ?? base, custom: given != nil)
+        }
+    }
+    private var story: Story { Story.current }
+
+    func runGym(_ report: @escaping (String) -> Void) async {
+        let dir = URL.documentsDirectory.appending(path: "ad-gym" + (UserDefaults.standard.string(forKey: "adTag").map { "-" + $0 } ?? ""))
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+
+        report("Simulo la palestra…")
+        // Palestra ogni giorno fino al 69, poi niente fino al ritorno, poi di nuovo ogni giorno.
+        var answers = (0...GymCut.lastGood).map { Double($0) + 0.4 }
+        answers.append(GymCut.comeback)
+        answers += (75..<90).map { Double($0) + 0.4 }
+        let base = baseHabit(id: "ad-gym", title: story.title, land: story.land, answers: answers)
+        // Tre piante si piantano in diretta, dopo il ritorno.
+        let late = [79.2, 78.4, 77.6]
+        let h = await growthHabit(base, show: story.show, late: late)
+
+        // Gli istanti dell'isola, in giorni.
+        let stormStart = 72.9, stormLeave = 73.5, stormWorse = 74.3
+        let backDays = stride(from: GymCut.comeback + 0.05, through: 76.9, by: 0.25).map { $0 }
+        let growDays = stride(from: 77.0, through: 80.0, by: 0.2).map { $0 }
+        var states: [Double: World] = [:]
+        for d in backDays + growDays { states[d] = await world(h, day: d) }
+
+        // La tempesta la decide il copione: subito forte, poi gli animali se ne vanno a ondate.
+        var calm = await world(h, day: 72.0)
+        calm.storm = 4
+        calm.wither = 0.38
+        calm.weather = .rain
+        let ids = calm.residents.map(\.id)
+        let firstWave = Set(ids.enumerated().filter { $0.offset % 2 == 0 }.map(\.element))
+        let gone = Set(ids.enumerated().filter { $0.offset % 5 != 0 }.map(\.element))
+        var s1 = calm
+        s1.residents.removeAll { firstWave.contains($0.id) }
+        var s2 = calm
+        s2.residents.removeAll { gone.contains($0.id) }
+        s2.storm = 5
+        s2.wither = 0.5
+        states[stormStart] = calm
+        states[stormLeave] = s1
+        states[stormWorse] = s2
+
+        // Al ritorno chi era scappato rientra a scaglioni, camminando da fuori.
+        let back = calm.residents.filter { gone.contains($0.id) }
+        for d in backDays + growDays {
+            var w = states[d]!
+            let here = Set(w.residents.map(\.id))
+            for (k, r) in back.enumerated() where !here.contains(r.id) {
+                var r = r
+                r.arrived = at(GymCut.comeback + 0.15 + Double(k) * 0.06)
+                r.left = nil
+                if r.arrived <= w.now { w.residents.append(r) }
+            }
+            states[d] = w
+        }
+        let final = states[growDays.last!]!
+
+        var wanted: [(String, () -> ArtImage)] = []
+        for w in states.values { wanted += WorldScene.wantedTextures(for: w) }
+        _ = Textures.pack(wanted)
+        func clockTo(_ w: World) { Clock.offset = w.now.timeIntervalSinceNow }
+        defer { Clock.offset = 0 }
+
+        let hour = 15.5
+        clockTo(states[stormStart]!)
+        var isle = shot(states[stormStart]!, sky: .thunder, hour: hour)
+        (isle.camPos, isle.camScale) = framing(final, sky: .clear, hour: hour)
+        isle.scene.apply(states[stormStart]!, animated: false)
+        warm(&isle)
+
+        let limit = UserDefaults.standard.integer(forKey: "adFrames")
+        let count = limit > 0 ? limit : Int(GymCut.total * fps)
+        var shown = stormStart
+        var calmed = false
+        cue("sfx", 0, ["file": "Sounds/rain-heavy.m4a", "volume": 0.8, "length": GymCut.calm + 0.4, "fade": 0.6])
+        cue("sfx", 0, ["file": "Sounds/wind.m4a", "volume": 0.5, "length": GymCut.calm + 0.4, "fade": 0.6])
+        cue("sfx", 0.25, ["file": "Sounds/thunder-1.m4a", "volume": 0.9, "length": 3.0, "fade": 0.8])
+        cue("sfx", GymCut.leaveAt, ["file": "Sounds/leave.m4a", "volume": 0.8])
+        cue("sfx", GymCut.worseAt, ["file": "Sounds/thunder-3.m4a", "volume": 0.9, "length": 2.4, "fade": 0.6])
+        cue("sfx", GymCut.tap, ["file": "Sounds/done.m4a", "volume": 0.6])
+        cue("sfx", GymCut.calm, ["file": "Sounds/rainbow.m4a", "volume": 0.7])
+        cue("music", GymCut.calm, ["file": story.music, "volume": 0.5])
+        cue("sfx", 7.2, ["file": "Sounds/fox-in.m4a", "volume": 0.6])
+        for (k, call) in story.calls.enumerated() {
+            cue("sfx", [7.9, 8.9, 9.7][k], ["file": "Sounds/\(call).m4a", "volume": 0.65])
+        }
+        cue("sfx", GymCut.seedEnd, ["file": "Sounds/title.m4a", "volume": 0.8])
+
+        for i in 0..<count {
+            let t = Double(i) / fps
+
+            // Lo stato dell'isola a questo istante.
+            var target = stormStart
+            if t >= GymCut.leaveAt { target = stormLeave }
+            if t >= GymCut.worseAt { target = stormWorse }
+            if t >= GymCut.calm && t < GymCut.backEnd {
+                let p = (t - GymCut.calm) / (GymCut.backEnd - GymCut.calm)
+                target = backDays[min(backDays.count - 1, Int(p * Double(backDays.count)))]
+            } else if t >= GymCut.backEnd {
+                let p = (t - GymCut.backEnd) / (GymCut.seedEnd - GymCut.backEnd - 0.4)
+                target = growDays[min(growDays.count - 1, Int(p * Double(growDays.count)))]
+            }
+            if target != shown {
+                if t >= GymCut.calm && !calmed {
+                    calmed = true
+                    isle.scene.forcedSky = .rainbow
+                }
+                // Le piante nuove che spuntano dopo il ritorno: un suono per ognuna.
+                for d in late where d > shown && d <= target {
+                    cue("sfx", t, ["file": "Sounds/seed-land.m4a", "volume": 0.55])
+                    cue("sfx", t + 0.15, ["file": "Sounds/seed-grow.m4a", "volume": 0.45])
+                }
+                shown = target
+                let w = states[target]!
+                clockTo(w)
+                isle.scene.apply(w, animated: true)
+            }
+
+            // Vicini agli animali che se ne vanno, poi ci si allarga sull'isola rinata.
+            let zoom: CGFloat
+            if t < GymCut.leaveEnd {
+                zoom = 1.12 + 0.2 * ease(t / GymCut.leaveEnd)
+            } else if t < GymCut.backEnd {
+                zoom = 1.32 - 0.08 * ease((t - GymCut.leaveEnd) / 3)
+            } else {
+                zoom = 1.24 - 0.24 * ease((t - GymCut.backEnd) / 3.5)
+            }
+            isle.clock += 1 / fps
+            let img = render(&isle)
+            let rain = t < GymCut.calm ? 1 : max(0, 1 - (t - GymCut.calm) / 0.5)
+            // Due lampi, sugli stessi istanti dei tuoni.
+            let flash = [0.25, GymCut.worseAt].map { s in t >= s ? max(0, 1 - (t - s) / 0.22) : 0 }.max() ?? 0
+            let frame = compose(isle.scene, img, t: t, zoom: zoom, focus: CGPoint(x: 0.5, y: 0.52),
+                                dim: t >= GymCut.seedEnd, dimFrom: GymCut.seedEnd, rain: rain, flash: flash) { gymOverlay(t: t) }
+
+            autoreleasepool {
+                let r = ImageRenderer(content: frame.frame(width: size.width, height: size.height).clipped())
+                r.scale = scale
+                if let jpg = r.uiImage?.jpegData(compressionQuality: 0.93) {
+                    try? jpg.write(to: dir.appending(path: String(format: "%05d.jpg", i)))
+                }
+            }
+            if i % 15 == 0 {
+                report("Fotogrammi \(i)/\(count)")
+                await Task.yield()
+            }
+        }
+        if let data = try? JSONSerialization.data(withJSONObject: ["fps": fps, "frames": count, "cues": cues], options: .prettyPrinted) {
+            try? data.write(to: dir.appending(path: "cues.json"))
+        }
+        report("Fatto: \(count) fotogrammi\n\(dir.path)")
+    }
+
+    @ViewBuilder private func gymOverlay(t: Double) -> some View {
+        ZStack(alignment: .top) {
+            if t < GymCut.hookEnd {
+                // L'aggancio è già lì al primo fotogramma: niente dissolvenza. Senza, se c'è una reazione davanti.
+                if !clean {
+                    headline(story.hook, size: story.custom ? 33 : 29)
+                        .padding(.top, story.custom ? 96 : 104)
+                        .padding(.horizontal, 16)
+                }
+            } else if t < GymCut.calm {
+                caption("They actually leave. 💔", t: t, from: GymCut.hookEnd)
+                if t >= GymCut.hookEnd + 0.4 && t < GymCut.cardIn - 0.05 {
+                    bubble(t: t, from: GymCut.hookEnd + 0.4).padding(.top, 400)
+                }
+                doneCard(t: t, cardIn: GymCut.cardIn, tap: GymCut.tap, cardOut: GymCut.cardOut,
+                         icon: story.icon, title: story.title, sub: "Today")
+            } else if t < GymCut.backEnd {
+                caption(story.calm, t: t, from: GymCut.calm)
+                if t < GymCut.cardOut + 0.4 {
+                    doneCard(t: t, cardIn: GymCut.cardIn, tap: GymCut.tap, cardOut: GymCut.cardOut,
+                             icon: story.icon, title: story.title, sub: "Today")
+                }
+                if t >= GymCut.calm + 1.6 { toast(story.back, t: t, from: GymCut.calm + 1.6).padding(.top, 430) }
+            } else if t < GymCut.seedEnd {
+                caption(story.seed, t: t, from: GymCut.backEnd)
+            } else {
+                endCard(t: t, from: GymCut.seedEnd)
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .top)
+    }
+
+    private func cue(_ name: String, _ t: Double, _ extra: [String: Any] = [:]) {
+        var c = extra
+        c["name"] = name
+        c["t"] = t
+        cues.append(c)
+    }
+
+    private func warm(_ s: inout Shot) {
+        for _ in 0..<Int(2 * fps) {
+            s.clock += 1 / fps
+            _ = render(&s)
+        }
+    }
+
+    // MARK: disegno
+
+    private func render(_ s: inout Shot) -> CGImage? { render(&s, size: size, sk: skScale) }
+
+    private func render(_ s: inout Shot, size: CGSize, sk: CGFloat) -> CGImage? {
+        let w = Int(size.width * sk), h = Int(size.height * sk)
+        let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: w, height: h, mipmapped: false)
+        desc.usage = [.renderTarget, .shaderRead]
+        desc.storageMode = .private
+        let row = (w * 4 + 255) / 256 * 256
+        guard let tex = device.makeTexture(descriptor: desc),
+              let buffer = device.makeBuffer(length: row * h, options: .storageModeShared),
+              let cb = queue.makeCommandBuffer() else { return nil }
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = tex
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+        pass.colorAttachments[0].storeAction = .store
+        s.renderer.update(atTime: s.clock)
+        if let p = s.camPos, let k = s.camScale {
+            s.scene.cam.removeAllActions()
+            s.scene.cam.position = p
+            s.scene.cam.setScale(k)
+        }
+        s.renderer.render(withViewport: CGRect(x: 0, y: 0, width: w, height: h), commandBuffer: cb, renderPassDescriptor: pass)
+        if let blit = cb.makeBlitCommandEncoder() {
+            blit.copy(from: tex, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(), sourceSize: MTLSize(width: w, height: h, depth: 1),
+                      to: buffer, destinationOffset: 0, destinationBytesPerRow: row, destinationBytesPerImage: row * h)
+            blit.endEncoding()
+        }
+        cb.commit()
+        cb.waitUntilCompleted()
+        let data = Data(bytes: buffer.contents(), count: row * h)
+        guard let provider = CGDataProvider(data: data as CFData) else { return nil }
+        return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: row,
+                       space: CGColorSpaceCreateDeviceRGB(),
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+
+    private func compose<O: View>(_ scene: WorldScene, _ img: CGImage?, t: Double, zoom: CGFloat, focus: CGPoint,
+                                  dim: Bool = false, dimFrom: Double = Cut.worldsEnd, rain: Double = 0, flash: Double = 0,
+                                  @ViewBuilder overlay: () -> O) -> some View {
+        ZStack {
+            Color(hex: 0xA0D9E5)
+            ZStack {
+                SkyView(scene: scene, time: 5000 + t)
+                if let img {
+                    Image(uiImage: UIImage(cgImage: img, scale: skScale, orientation: .up))
+                        .resizable()
+                        .colorMultiply(Color(uiColor: scene.light.color))
+                }
+            }
+            .scaleEffect(zoom, anchor: UnitPoint(x: focus.x, y: focus.y))
+            if rain > 0 { rainLayer(t: t, amount: rain) }
+            if flash > 0 { Color.white.opacity(0.6 * flash) }
+            // Il testo bianco resta leggibile su qualsiasi cielo.
+            LinearGradient(stops: [.init(color: Color(hex: 0x0E2236, opacity: 0.38), location: 0),
+                                   .init(color: .clear, location: 0.36),
+                                   .init(color: .clear, location: 0.7),
+                                   .init(color: Color(hex: 0x0E2236, opacity: 0.3), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+            if dim { Color(hex: 0x0E2236, opacity: 0.38 * ease((t - dimFrom) / 0.5)) }
+            overlay()
+        }
+    }
+
+    /// Pioggia fitta in diagonale, sempre uguale per lo stesso istante.
+    private func rainLayer(t: Double, amount: Double) -> some View {
+        Canvas { ctx, sz in
+            func frac(_ x: Double) -> Double { x - floor(x) }
+            for k in 0..<170 {
+                let r1 = frac(sin(Double(k) * 12.9898) * 43758.5453)
+                let r2 = frac(sin(Double(k) * 78.233) * 12345.678)
+                let speed = 1.5 + r2 * 0.9
+                let y = frac(r2 + t * speed) * (sz.height + 80) - 40
+                let x = frac(r1 + y / sz.height * 0.1) * (sz.width + 40) - 20
+                var p = Path()
+                p.move(to: CGPoint(x: x, y: y))
+                p.addLine(to: CGPoint(x: x - 6, y: y + 20 + r1 * 10))
+                ctx.stroke(p, with: .color(.white.opacity((0.18 + 0.2 * r2) * amount)), lineWidth: 1.2)
+            }
+        }
+    }
+
+    // MARK: testi e interfaccia
+
+    @ViewBuilder private func overlay(t: Double, day: Int) -> some View {
+        ZStack(alignment: .top) {
+            if t < Cut.holdEnd {
+                hook(t: t, day: day)
+            } else if t < Cut.doneEnd {
+                if !clean { caption("Read today →\nplant a seed 🌱", t: t, from: Cut.holdEnd) }
+                doneCard(t: t)
+                if t >= Cut.toastIn { toast("✨ Rare golden cherry!", t: t, from: Cut.toastIn).padding(.top, 395) }
+            } else if t < Cut.animalsEnd {
+                if !clean { caption("Your plants bring\nanimals to life 🦊", t: t, from: Cut.doneEnd) }
+                if t >= Cut.doneEnd + 1.4 { toast("🦌 New neighbors moved in!", t: t, from: Cut.doneEnd + 1.4).padding(.top, 420) }
+            } else if t < Cut.stormEnd {
+                if !clean { caption("Skip your reading…\nstorms roll in ⛈️", t: t, from: Cut.animalsEnd) }
+                if t >= Cut.animalsEnd + 0.9 { bubble(t: t, from: Cut.animalsEnd + 0.9).padding(.top, 330) }
+            } else if t < Cut.worldsEnd {
+                if !clean { caption("6 worlds.\n300+ animals to collect.", t: t, from: Cut.stormEnd, pop: false) }
+            } else {
+                endCard(t: t)
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .top)
+    }
+
+    private func headline(_ s: String, size: CGFloat) -> some View {
+        Text(s)
+            .font(.system(size: size, weight: .heavy, design: .rounded))
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+            .lineSpacing(-2)
+            .shadow(color: Color(hex: 0x0B1A2A, opacity: 0.55), radius: 0, x: 0, y: 2.5)
+            .shadow(color: Color(hex: 0x0B1A2A, opacity: 0.35), radius: 10, y: 4)
+    }
+
+    private func caption(_ s: String, t: Double, from: Double, pop: Bool = true) -> some View {
+        let p = ease((t - from) / 0.28)
+        return headline(s, size: 31)
+            .scaleEffect(pop ? 0.86 + 0.14 * spring((t - from) / 0.45) : 1)
+            .opacity(p)
+            .padding(.top, 104)
+            .padding(.horizontal, 20)
+    }
+
+    /// I primi tre secondi: la domanda e il contatore che corre.
+    private func hook(t: Double, day: Int) -> some View {
+        let done = t >= Cut.growEnd
+        let beat = done ? spring((t - Cut.growEnd) / 0.5) : 0
+        return VStack(spacing: 6) {
+            if !clean { headline("60 days of reading,\nvisualized 📚", size: 31) }
+            Text("DAY \(day)")
+                .font(.system(size: 64, weight: .black, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(done
+                    ? AnyShapeStyle(LinearGradient(colors: [Color(hex: 0xFFF3C4), Theme.gold], startPoint: .top, endPoint: .bottom))
+                    : AnyShapeStyle(Color.white))
+                .shadow(color: Color(hex: 0x0B1A2A, opacity: 0.55), radius: 0, y: 3)
+                .shadow(color: done ? Theme.gold.opacity(0.7) : .clear, radius: 18)
+                .scaleEffect(1 + 0.18 * beat * (1 - min(1, (t - Cut.growEnd) / 1)))
+        }
+        .padding(.top, clean ? 120 : 96)
+    }
+
+    /// La card dell'abitudine con il bottone "Done": entra, viene toccata, esce.
+    private func doneCard(t: Double, cardIn: Double = Cut.cardIn, tap: Double = Cut.tap, cardOut: Double = Cut.cardOut,
+                          icon: String = "📖", title: String = "Read 10 pages", sub: String = "Day 61") -> some View {
+        let inP = spring((t - cardIn) / 0.5)
+        let outP = ease((t - cardOut) / 0.35)
+        let tapped = t >= tap
+        let press = t >= tap && t < tap + 0.14
+        return HStack(spacing: 12) {
+            Text(icon).font(.system(size: 26)).fixedSize()
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 18, weight: .bold, design: .rounded)).foregroundStyle(Theme.ink)
+                    .lineLimit(1).fixedSize()
+                Text(sub).font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(Theme.ink.opacity(0.5))
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                Image(systemName: tapped ? "checkmark" : "leaf.fill").font(.system(size: 15, weight: .heavy))
+                Text(tapped ? "Done!" : "Done").font(.system(size: 17, weight: .heavy, design: .rounded))
+                    .lineLimit(1).fixedSize()
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 15)
+            .padding(.vertical, 12)
+            .background(Capsule().fill(tapped ? Theme.gold : Theme.green))
+            .scaleEffect(press ? 0.88 : 1)
+            .overlay { if t >= tap && t < tap + 0.6 { ripple(t - tap) } }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 16)
+        .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.white))
+        .shadow(color: Color(hex: 0x10202A, opacity: 0.22), radius: 16, y: 8)
+        .padding(.horizontal, 16)
+        .offset(y: (1 - inP) * 260 + outP * 300)
+        .opacity(t < cardIn ? 0 : 1)
+        .padding(.top, 360)
+    }
+
+    private func ripple(_ dt: Double) -> some View {
+        let p = dt / 0.6
+        return Circle()
+            .stroke(.white.opacity(0.9 * (1 - p)), lineWidth: 3)
+            .frame(width: 30 + 70 * p, height: 30 + 70 * p)
+    }
+
+    private func toast(_ s: String, t: Double, from: Double) -> some View {
+        let p = spring((t - from) / 0.5)
+        return Text(s)
+            .font(.system(size: 18, weight: .bold, design: .rounded))
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+            .background(Capsule().fill(.white))
+            .overlay(Capsule().stroke(Theme.gold.opacity(0.8), lineWidth: 2))
+            .shadow(color: Color(hex: 0x10202A, opacity: 0.2), radius: 14, y: 6)
+            .scaleEffect(0.6 + 0.4 * p)
+            .opacity(min(1, (t - from) / 0.15))
+    }
+
+    private func bubble(t: Double, from: Double, text: String = "Come back, or I'll\nhave to leave! 🥺") -> some View {
+        let p = spring((t - from) / 0.5)
+        return Text(text)
+            .font(.system(size: 20, weight: .bold, design: .rounded))
+            .foregroundStyle(Theme.ink)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 14)
+            .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white))
+            .rotationEffect(.degrees(-4))
+            .shadow(color: Color(hex: 0x10202A, opacity: 0.25), radius: 14, y: 6)
+            .scaleEffect(0.5 + 0.5 * p)
+            .opacity(min(1, (t - from) / 0.12))
+    }
+
+    private func endCard(t: Double, from: Double = Cut.worldsEnd, tagline: String = "Grow your island,\none habit a day.") -> some View {
+        let a = spring((t - from - 0.1) / 0.6)
+        let b = spring((t - from - 0.45) / 0.6)
+        let c = spring((t - from - 0.85) / 0.6)
+        let pulse = 1 + 0.035 * sin(max(0, t - from - 1.4) * 5)
+        return VStack(spacing: 14) {
+            HStack(spacing: 10) {
+                IsleMark(size: 62)
+                Text("Isle")
+                    .font(.system(size: 58, weight: .heavy, design: .rounded))
+                    .foregroundStyle(LinearGradient(colors: [.white, Color(hex: 0xFFF1D6)], startPoint: .top, endPoint: .bottom))
+            }
+            .shadow(color: Color(hex: 0x0B1A2A, opacity: 0.4), radius: 12, y: 4)
+            .scaleEffect(0.7 + 0.3 * a)
+            .opacity(min(1, a * 1.5))
+            headline(tagline, size: 27)
+                .opacity(min(1, b * 1.5))
+                .offset(y: (1 - b) * 20)
+            Spacer().frame(height: 150)
+            VStack(spacing: 8) {
+                Text("Start your island")
+                    .font(.system(size: 22, weight: .heavy, design: .rounded))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 34)
+                    .padding(.vertical, 17)
+                    .background(Capsule().fill(LinearGradient(colors: [Color(hex: 0x6DBA63), Theme.green], startPoint: .top, endPoint: .bottom)))
+                    .overlay(Capsule().stroke(.white.opacity(0.6), lineWidth: 2))
+                    .shadow(color: Color(hex: 0x0B1A2A, opacity: 0.35), radius: 14, y: 6)
+                    .scaleEffect(pulse)
+                Text("on the App Store")
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .shadow(color: Color(hex: 0x0B1A2A, opacity: 0.5), radius: 4, y: 1)
+            }
+            .scaleEffect(0.7 + 0.3 * c)
+            .opacity(min(1, c * 1.5))
+        }
+        .padding(.top, 120)
+    }
+
+    // MARK: curve
+
+    private func ease(_ x: Double) -> Double {
+        let p = min(1, max(0, x))
+        return 1 - pow(1 - p, 3)
+    }
+
+    /// Un rimbalzo leggero: supera di poco e torna.
+    private func spring(_ x: Double) -> Double {
+        let p = min(1, max(0, x))
+        return 1 - pow(2, -9 * p) * cos(p * .pi * 2.6)
+    }
+}
+
+private extension Date {
+    /// Le 8 del mattino di quel giorno: le risposte cadono sempre nello stesso giorno di calendario.
+    var startOfDayish: Date { Clock.calendar.startOfDay(for: self).addingTimeInterval(8 * 3600) }
+}
+#endif
+
+#if DEBUG
+/// Una casella dell'isola vista dall'alto: un rombo.
+private struct Diamond: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.midX, y: r.minY))
+        p.addLine(to: CGPoint(x: r.maxX, y: r.midY))
+        p.addLine(to: CGPoint(x: r.midX, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.minX, y: r.midY))
+        p.closeSubpath()
+        return p
+    }
+}
+#endif

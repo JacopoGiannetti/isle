@@ -73,9 +73,10 @@ enum Notifier {
     private static func schedule(_ store: Store, center c: UNUserNotificationCenter) {
         let cal = Clock.calendar
         let realNow = Date()
+        let prefs = NotifyPrefs.shared
         for h in store.habits {
             let lastDay = h.answers.map(\.day).max() ?? Clock.day(h.created)
-            for d in 0..<10 {
+            for d in 0..<10 where prefs.isOn(.reminders) {
                 guard let day = cal.date(byAdding: .day, value: d, to: realNow),
                       let fire = cal.date(bySettingHour: h.reminderHour, minute: h.reminderMinute, second: 0, of: day),
                       fire > realNow else { continue }
@@ -99,9 +100,9 @@ enum Notifier {
                                                 trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false))
                 c.add(req)
             }
-            scheduleStorm(h, lastDay: lastDay, center: c)
-            scheduleArrivals(h, center: c)
-            scheduleSky(h, center: c)
+            if prefs.isOn(.storm) { scheduleStorm(h, lastDay: lastDay, center: c) }
+            if prefs.isOn(.arrivals) { scheduleArrivals(h, center: c) }
+            if prefs.isOn(.sky) { scheduleSky(h, center: c) }
         }
     }
 
@@ -233,6 +234,46 @@ enum Notifier {
     }
 }
 
+/// Quali notifiche mandare, una per una. Il permesso di iPhone resta l'interruttore generale.
+@MainActor
+@Observable
+final class NotifyPrefs {
+    static let shared = NotifyPrefs()
+    private static let key = "notify.off"
+
+    enum Kind: String, CaseIterable {
+        /// La domanda di ogni giorno (o della settimana) da segnare.
+        case reminders
+        /// A metà giornata, quando sull'isola piove o tira vento.
+        case storm
+        /// Animali nuovi, cuccioli ed evoluzioni delle piante.
+        case arrivals
+        /// Notti magiche e aurore.
+        case sky
+    }
+
+    /// Le spente: tutte accese di default, anche per chi aggiorna.
+    private var off: Set<String>
+
+    private init() {
+        off = Set(UserDefaults.standard.stringArray(forKey: Self.key) ?? [])
+    }
+
+    func isOn(_ kind: Kind) -> Bool { !off.contains(kind.rawValue) }
+
+    func set(_ kind: Kind, _ on: Bool) {
+        if on { off.remove(kind.rawValue) } else { off.insert(kind.rawValue) }
+        UserDefaults.standard.set(off.sorted(), forKey: Self.key)
+        Notifier.reschedule(Store.shared)
+        Usage.notifications()
+    }
+
+    /// Per le statistiche: quali sono accese.
+    var summary: [String: Bool] {
+        Dictionary(uniqueKeysWithValues: Kind.allCases.map { ($0.rawValue, isOn($0)) })
+    }
+}
+
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
@@ -251,9 +292,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             let store = Store.shared
             switch action {
             case Notifier.yes, Notifier.no:
-                let outcome = store.answer(id, yes: action == Notifier.yes)
+                let outcome = store.answer(id, yes: action == Notifier.yes, fromNotification: true)
                 if case .relapse(let r) = outcome { store.pendingImpact[id] = r.id }
             default:
+                Usage.notificationOpened(response.notification.request.identifier)
                 Router.shared.open = id
             }
         }

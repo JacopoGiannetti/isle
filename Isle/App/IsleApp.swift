@@ -38,6 +38,9 @@ struct IsleApp: App {
                 Premium.describe(store)
                 Notifier.reschedule(store)
                 Task { await Notifier.askIfNeeded(store) }
+                Usage.began()
+            } else if p == .background {
+                Usage.ended()
             }
         }
     }
@@ -226,6 +229,9 @@ enum Launch {
             if let last = h.answers.last, last.at > Clock.now { Clock.offset = last.at.timeIntervalSince(Date()) + 1800 }
             #if DEBUG
             if d.object(forKey: "remindAt") != nil { h.reminderHour = d.integer(forKey: "remindAt"); h.reminderMinute = 0 }
+            // `-demoTitle Reading -demoQuestion "Did you read today?"`: per le registrazioni delle ad.
+            if let title = d.string(forKey: "demoTitle") { h.title = title }
+            if let question = d.string(forKey: "demoQuestion") { h.question = question }
             #endif
             Store.shared.habits = [h]
             Store.shared.seenIntro = true
@@ -340,6 +346,8 @@ struct RootView: View {
             }
             #if DEBUG
             if Launch.open == "art" { PaywallArt().zIndex(2) }
+            // `-open ad`: i fotogrammi dell'ad per Meta in Documents/ad.
+            if Launch.open == "ad" { AdArt().zIndex(2) }
             // `-open quiz` mostra le domande di benvenuto sopra tutto, senza toccare le isole
             // (con `-quizStep pact` da una pagina precisa).
             if Launch.open == "quiz" { WelcomeQuiz(onDone: {}).zIndex(2) }
@@ -348,6 +356,8 @@ struct RootView: View {
             #endif
         }
         .premiumLock()
+        .onChange(of: openWorld) { _, id in Usage.show(id != nil ? "island" : "home") }
+        .onChange(of: creating) { _, open in Usage.show(open ? "new_island" : "home") }
         .fullScreenCover(item: Binding(get: { openWorld.map(IDBox.init) }, set: { openWorld = $0?.id })) { box in
             WorldView(habitID: box.id)
         }
