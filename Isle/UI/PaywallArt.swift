@@ -261,17 +261,22 @@ struct PaywallArt: View {
     }
 
     /// `-artHeader 1`: l'intestazione della pagina App Store (5244×2950), col cielo della vetrina scelta.
+    /// Su iPad e Mac si vede intera; sull'iPhone App Store tiene solo il 45% centrale in larghezza e il 65%
+    /// in alto, ingrandito: il marchio sta piccolo e a un terzo dell'altezza, dentro quella zona.
     private static func header(_ scene: WorldScene) {
         let size = CGSize(width: 1311, height: 737.5)
-        let view = ZStack {
+        let view = ZStack(alignment: .top) {
             SkyView(scene: scene, time: 0)
-            HStack(spacing: 34) {
-                IsleMark(size: 190)
+            HStack(spacing: 19) {
+                IsleMark(size: 105)
                 Text(Brand.name)
-                    .font(.system(size: 170, weight: .heavy, design: .rounded))
+                    .font(.system(size: 94, weight: .heavy, design: .rounded))
                     .foregroundStyle(LinearGradient(colors: [.white, Color(hex: 0xFFF1D6)], startPoint: .top, endPoint: .bottom))
             }
-            .shadow(color: Color(hex: 0x10202A, opacity: 0.35), radius: 28, y: 8)
+            .shadow(color: Color(hex: 0x10202A, opacity: 0.35), radius: 16, y: 5)
+            .frame(height: 140)
+            // Il centro del marchio a un terzo dell'altezza.
+            .padding(.top, size.height / 3 - 70)
         }
         .frame(width: size.width, height: size.height)
         .clipped()
