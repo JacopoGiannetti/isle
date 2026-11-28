@@ -10,6 +10,8 @@ import SwiftUI
 /// `-adCut demo -adShow magic|aurora -lang en`: la demo dell'app (UI ridisegnata, dito, didascalie) in Documents/ad-demo-<show>.
 /// `-adCut posts -lang en`: i post per la pagina Facebook (4:5 e uno sfondo 9:16) in Documents/posts.
 /// `-adCut vs`: la terza, "Normal habit tracker vs. mine", in Documents/ad-vs.
+/// `-adCut habits`: Isle come tracker di tutte le abitudini: tre abitudini, tre isole che crescono, la home
+/// con le tre isole, in Documents/ad-habits. `-adHook "riga 1|riga 2"`, `-adClean YES`, `-adTag x` come per la storia.
 /// La parte audio e il video li compone `scripts/ad-assemble.swift` sul Mac.
 struct AdArt: View {
     @State private var status = "Preparo l'ad…"
@@ -35,6 +37,8 @@ struct AdArt: View {
                 await AdRender().runDemo(show: UserDefaults.standard.string(forKey: "adShow") ?? "magic") { status = $0 }
             } else if cut == "vs" {
                 await AdRender().runVs { status = $0 }
+            } else if cut == "habits" {
+                await AdRender().runHabits { status = $0 }
             } else {
                 await AdRender().run { status = $0 }
             }
@@ -1255,6 +1259,217 @@ private final class AdRender {
         } else {
             endCard(t: t, from: VsCut.end, tagline: "The habit tracker you'll\nactually want to open.")
         }
+    }
+
+    // MARK: - Tutte le abitudini: ogni abitudine ha la sua isola
+
+    private enum HabitsCut {
+        /// Ogni abitudine dura `seg` secondi; poi la home con le tre isole e il finale.
+        static let seg = 3.2
+        static let homeAt = 9.6
+        static let endAt = 12.9
+        static let total = 15.9
+    }
+
+    private struct Lane {
+        let icon: String, title: String, caption: String
+        let land: Habitat, show: Showcase
+        let music: String, call: String
+    }
+
+    private let lanes = [
+        Lane(icon: "📖", title: "Read 10 pages", caption: "Read every day →\na forest grows 🦊",
+             land: .forest, show: .sunny, music: "Music/forest.m4a", call: "v-fox"),
+        Lane(icon: "💪", title: "Go to the gym", caption: "Hit the gym →\na savanna wakes up 🦓",
+             land: .savanna, show: .savanna, music: "Music/savanna.m4a", call: "v-zebra"),
+        Lane(icon: "🧘", title: "Meditate", caption: "Meditate →\na zen garden glows 🏮",
+             land: .zen, show: .zen, music: "Music/zen.m4a", call: "v-crane"),
+    ]
+
+    private var habitsHook: String {
+        UserDefaults.standard.string(forKey: "adHook")?.replacingOccurrences(of: "|", with: "\n")
+            ?? "Every habit you keep\ngrows its own island 🏝️"
+    }
+
+    func runHabits(_ report: @escaping (String) -> Void) async {
+        let dir = URL.documentsDirectory.appending(path: "ad-habits" + (UserDefaults.standard.string(forKey: "adTag").map { "-" + $0 } ?? ""))
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+
+        // Sessanta giorni per ogni abitudine, uno per fotogramma utile.
+        var lanesDays: [[Int: World]] = []
+        for (k, lane) in lanes.enumerated() {
+            report("Simulo \(lane.title)…")
+            let h = await growthHabit(baseHabit(id: "ad-habit-\(k)", title: lane.title, land: lane.land), show: lane.show)
+            var days: [Int: World] = [:]
+            for d in 1...60 { days[d] = await world(h, day: Double(d) + 0.45) }
+            lanesDays.append(days)
+        }
+        // Le foto delle tre isole per la home, prima che le inquadrature si dividano l'atlante.
+        let thumbs = lanesDays.map { Thumbs.isle($0[60]!) }
+
+        func clockTo(_ w: World) { Clock.offset = w.now.timeIntervalSinceNow }
+        defer { Clock.offset = 0 }
+
+        let limit = UserDefaults.standard.integer(forKey: "adFrames")
+        let count = limit > 0 ? limit : Int(HabitsCut.total * fps)
+        var current = -1
+        var isle: Shot?
+        var shownDay = 0
+        var near = (CGPoint.zero, CGFloat(1)), far = (CGPoint.zero, CGFloat(1))
+
+        for (k, lane) in lanes.enumerated() {
+            let from = Double(k) * HabitsCut.seg
+            let length = k == lanes.count - 1 ? HabitsCut.homeAt - from + 0.3 : HabitsCut.seg + 0.3
+            cue("sfx", from, ["file": lane.music, "volume": 0.5, "length": length, "fade": 0.4])
+            if k > 0 { cue("whoosh", from, ["n": k]) }
+            cue("sfx", from + HabitsCut.seg - 0.7, ["file": "Sounds/\(lane.call).m4a", "volume": 0.6])
+        }
+        cue("music", HabitsCut.homeAt, ["file": "Music/intro.m4a", "volume": 0.45])
+        for j in 0..<lanes.count { cue("sfx", HabitsCut.homeAt + 0.35 + Double(j) * 0.4, ["file": "Sounds/pick-\(j + 2).m4a", "volume": 0.5]) }
+        cue("end", HabitsCut.endAt)
+
+        for i in 0..<count {
+            let t = Double(i) / fps
+            let k = min(lanes.count - 1, Int(t / HabitsCut.seg))
+            let lane = lanes[k]
+            let days = lanesDays[k]
+
+            if k != current {
+                // Una scena per abitudine, preparata solo quando tocca a lei: le texture sono le sue.
+                current = k
+                var wanted: [(String, () -> ArtImage)] = []
+                for d in 1...60 { wanted += WorldScene.wantedTextures(for: days[d]!) }
+                _ = Textures.pack(wanted)
+                clockTo(days[1]!)
+                var s = shot(days[1]!, sky: lane.show.sky, hour: lane.show.hour)
+                near = framing(days[6]!, sky: lane.show.sky, hour: lane.show.hour, drop: 0.08)
+                far = framing(days[60]!, sky: lane.show.sky, hour: lane.show.hour, drop: 0.1)
+                (s.camPos, s.camScale) = near
+                s.scene.apply(days[1]!, animated: false)
+                warm(&s)
+                isle = s
+                shownDay = 1
+            }
+
+            // L'isola cresce dal giorno 1 al 60 dentro la sua parte, e la telecamera si allarga.
+            let local = t - Double(k) * HabitsCut.seg
+            if t < HabitsCut.homeAt {
+                let p = min(1, local / (HabitsCut.seg - 0.45))
+                let d = max(1, min(60, Int((1 + 59 * pow(p, 0.85)).rounded())))
+                if d != shownDay {
+                    shownDay = d
+                    clockTo(days[d]!)
+                    isle!.scene.apply(days[d]!, animated: true)
+                    if d % 6 == 0 { cue("tick", t, ["n": d]) }
+                }
+                let zp = ease(min(1, local / (HabitsCut.seg - 0.3)))
+                isle!.camPos = CGPoint(x: near.0.x + (far.0.x - near.0.x) * zp, y: near.0.y + (far.0.y - near.0.y) * zp)
+                isle!.camScale = near.1 * pow(far.1 / near.1, zp)
+            }
+
+            isle!.clock += 1 / fps
+            let img = render(&isle!)
+            let dim = t >= HabitsCut.homeAt
+            // L'isola un po' più grande mentre cresce, come nelle storie; nella home torna intera sotto le card.
+            let zoom: CGFloat = t < HabitsCut.homeAt ? 1.2 : 1.2 - 0.2 * ease((t - HabitsCut.homeAt) / 0.6)
+            let frame = compose(isle!.scene, img, t: t, zoom: zoom, focus: CGPoint(x: 0.5, y: 0.5), dim: dim, dimFrom: HabitsCut.homeAt) {
+                habitsOverlay(t: t, k: k, day: shownDay, thumbs: thumbs)
+            }
+            autoreleasepool {
+                let r = ImageRenderer(content: frame.frame(width: size.width, height: size.height).clipped())
+                r.scale = scale
+                if let jpg = r.uiImage?.jpegData(compressionQuality: 0.93) {
+                    try? jpg.write(to: dir.appending(path: String(format: "%05d.jpg", i)))
+                }
+            }
+            if i % 15 == 0 {
+                report("Fotogrammi \(i)/\(count)")
+                await Task.yield()
+            }
+        }
+        if let data = try? JSONSerialization.data(withJSONObject: ["fps": fps, "frames": count, "cues": cues], options: .prettyPrinted) {
+            try? data.write(to: dir.appending(path: "cues.json"))
+        }
+        report("Fatto: \(count) fotogrammi\n\(dir.path)")
+        print("AD FRAMES \(count) -> \(dir.path)")
+    }
+
+    @ViewBuilder private func habitsOverlay(t: Double, k: Int, day: Int, thumbs: [UIImage?]) -> some View {
+        ZStack(alignment: .top) {
+            if t < HabitsCut.homeAt {
+                let from = Double(k) * HabitsCut.seg
+                if k == 0 && !clean {
+                    // L'aggancio c'è già al primo fotogramma.
+                    headline(habitsHook, size: 31).padding(.top, 96).padding(.horizontal, 16)
+                } else {
+                    caption(lanes[k].caption, t: t, from: from)
+                }
+                habitChip(lanes[k], day: day, t: t, from: from)
+            } else if t < HabitsCut.endAt {
+                caption("One island\nfor every habit 🏝️", t: t, from: HabitsCut.homeAt)
+                VStack(spacing: 12) {
+                    ForEach(0..<lanes.count, id: \.self) { j in
+                        self.homeCard(self.lanes[j], thumb: thumbs[j], t: t, from: HabitsCut.homeAt + 0.35 + Double(j) * 0.4)
+                    }
+                }
+                .padding(.horizontal, 22)
+                .padding(.top, 220)
+            } else {
+                endCard(t: t, from: HabitsCut.endAt, tagline: "The habit tracker\nyou'll actually open.")
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .top)
+    }
+
+    /// L'abitudine in onda, in basso, con il contatore dei giorni che corre.
+    private func habitChip(_ lane: Lane, day: Int, t: Double, from: Double) -> some View {
+        let p = spring((t - from) / 0.45)
+        return HStack(spacing: 10) {
+            Text(lane.icon).font(.system(size: 24)).fixedSize()
+            Text(lane.title).font(.system(size: 18, weight: .bold, design: .rounded)).foregroundStyle(Theme.ink)
+                .lineLimit(1).fixedSize()
+            Spacer(minLength: 0)
+            Text("Day \(day)")
+                .font(.system(size: 18, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Capsule().fill(day >= 60 ? Theme.gold : Theme.green))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+        .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white))
+        .shadow(color: Color(hex: 0x10202A, opacity: 0.22), radius: 14, y: 6)
+        .padding(.horizontal, 22)
+        .scaleEffect(0.8 + 0.2 * p)
+        .opacity(min(1, (t - from) / 0.15))
+        .padding(.top, 530)
+    }
+
+    /// Una riga della home: la foto dell'isola, l'abitudine, i giorni di fila.
+    private func homeCard(_ lane: Lane, thumb: UIImage?, t: Double, from: Double) -> some View {
+        let p = spring((t - from) / 0.5)
+        return HStack(spacing: 12) {
+            Group {
+                if let thumb { Image(uiImage: thumb).resizable().scaledToFit() } else { Color.clear }
+            }
+            .frame(width: 78, height: 58)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(lane.icon) \(lane.title)").font(.system(size: 17, weight: .bold, design: .rounded))
+                    .foregroundStyle(Theme.ink).lineLimit(1).fixedSize()
+                Text("60 days in a row 🔥").font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Theme.ink.opacity(0.55))
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.white))
+        .shadow(color: Color(hex: 0x10202A, opacity: 0.22), radius: 12, y: 6)
+        .offset(x: (1 - p) * 60)
+        .opacity(t < from ? 0 : min(1, (t - from) / 0.15))
     }
 
     // MARK: - Seconda ad: "My island after I skipped the gym"
