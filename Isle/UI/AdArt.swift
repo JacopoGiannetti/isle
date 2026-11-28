@@ -1275,6 +1275,8 @@ private final class AdRender {
         let icon: String, title: String, caption: String
         let land: Habitat, show: Showcase
         let music: String, call: String
+        /// Il suono di fondo del mondo, sotto la musica.
+        var bed: String { "bed-\(land.rawValue)-\(show.hour >= 19 || show.hour < 6 ? "night" : "day")" }
     }
 
     private let lanes = [
@@ -1318,15 +1320,17 @@ private final class AdRender {
         var shownDay = 0
         var near = (CGPoint.zero, CGFloat(1)), far = (CGPoint.zero, CGFloat(1))
 
+        // Una musica sola per tutta l'ad; sotto, il fondo di ogni mondo e i versi degli animali.
+        cue("music", 0, ["file": "Music/intro.m4a", "volume": 0.45])
         for (k, lane) in lanes.enumerated() {
             let from = Double(k) * HabitsCut.seg
-            let length = k == lanes.count - 1 ? HabitsCut.homeAt - from + 0.3 : HabitsCut.seg + 0.3
-            cue("sfx", from, ["file": lane.music, "volume": 0.5, "length": length, "fade": 0.4])
+            let length = k == lanes.count - 1 ? HabitsCut.homeAt - from + 0.4 : HabitsCut.seg + 0.4
+            cue("sfx", from, ["file": "Sounds/\(lane.bed).m4a", "volume": 0.4, "length": length, "fade": 0.5])
             if k > 0 { cue("whoosh", from, ["n": k]) }
+            cue("sfx", from + 1.2, ["file": "Sounds/seed-grow.m4a", "volume": 0.35])
             cue("sfx", from + HabitsCut.seg - 0.7, ["file": "Sounds/\(lane.call).m4a", "volume": 0.6])
         }
-        cue("music", HabitsCut.homeAt, ["file": "Music/intro.m4a", "volume": 0.45])
-        for j in 0..<lanes.count { cue("sfx", HabitsCut.homeAt + 0.35 + Double(j) * 0.4, ["file": "Sounds/pick-\(j + 2).m4a", "volume": 0.5]) }
+        for j in 0..<lanes.count { cue("sfx", HabitsCut.homeAt + 0.35 + Double(j) * 0.4, ["file": "Sounds/seed-land.m4a", "volume": 0.45]) }
         cue("end", HabitsCut.endAt)
 
         for i in 0..<count {
@@ -1361,7 +1365,6 @@ private final class AdRender {
                     shownDay = d
                     clockTo(days[d]!)
                     isle!.scene.apply(days[d]!, animated: true)
-                    if d % 6 == 0 { cue("tick", t, ["n": d]) }
                 }
                 let zp = ease(min(1, local / (HabitsCut.seg - 0.3)))
                 isle!.camPos = CGPoint(x: near.0.x + (far.0.x - near.0.x) * zp, y: near.0.y + (far.0.y - near.0.y) * zp)

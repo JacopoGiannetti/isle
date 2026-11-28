@@ -99,6 +99,51 @@ let e2 = AVAssetExportSession(asset: comp2, presetName: AVAssetExportPresetHighe
 let vc2 = try await AVMutableVideoComposition.videoComposition(withPropertiesOf: comp2)
 tagSDR(vc2)
 e2.videoComposition = vc2
-try await e2.export(to: outURL, as: .mp4)
+let joined = FileManager.default.temporaryDirectory.appending(path: "joined-\(UUID().uuidString).mp4")
+try await e2.export(to: joined, as: .mp4)
 try? FileManager.default.removeItem(at: tmp)
+
+// 3. L'audio in un formato solo. La reazione dell'iPhone è a 48 kHz, la demo a 44,1: l'export li copia
+// così come sono, il file finisce con due formati nella stessa traccia e molti lettori (anche Meta)
+// suonano solo il primo, cioè dopo la reazione il video resta muto. Il video si copia senza toccarlo.
+func normalizeAudio(_ src: URL, _ dst: URL) async throws {
+    let asset = AVURLAsset(url: src)
+    let reader = try AVAssetReader(asset: asset)
+    let writer = try AVAssetWriter(outputURL: dst, fileType: .mp4)
+    let vt = try await asset.loadTracks(withMediaType: .video)[0]
+    let vOut = AVAssetReaderTrackOutput(track: vt, outputSettings: nil)
+    reader.add(vOut)
+    let vFormat = try await vt.load(.formatDescriptions).first
+    let vIn = AVAssetWriterInput(mediaType: .video, outputSettings: nil, sourceFormatHint: vFormat)
+    vIn.transform = try await vt.load(.preferredTransform)
+    writer.add(vIn)
+    let ats = try await asset.loadTracks(withMediaType: .audio)
+    let aOut = AVAssetReaderAudioMixOutput(audioTracks: ats, audioSettings: [
+        AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 2,
+        AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
+    ])
+    reader.add(aOut)
+    let aIn = AVAssetWriterInput(mediaType: .audio, outputSettings: [
+        AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 192_000,
+    ])
+    writer.add(aIn)
+    reader.startReading()
+    writer.startWriting()
+    writer.startSession(atSourceTime: .zero)
+    func pump(_ out: AVAssetReaderOutput, _ input: AVAssetWriterInput) async {
+        while let buf = out.copyNextSampleBuffer() {
+            while !input.isReadyForMoreMediaData { try? await Task.sleep(for: .milliseconds(2)) }
+            input.append(buf)
+        }
+        input.markAsFinished()
+    }
+    async let v: Void = pump(vOut, vIn)
+    async let a: Void = pump(aOut, aIn)
+    _ = await (v, a)
+    await writer.finishWriting()
+    if writer.status != .completed { throw writer.error ?? NSError(domain: "normalize", code: 1) }
+}
+try? FileManager.default.removeItem(at: outURL)
+try await normalizeAudio(joined, outURL)
+try? FileManager.default.removeItem(at: joined)
 print("FATTO", outURL.lastPathComponent, at)
