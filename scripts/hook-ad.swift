@@ -52,9 +52,12 @@ let ra = try await react.loadTracks(withMediaType: .audio).first
 let transform = try await rv.load(.preferredTransform)
 let comp1 = AVMutableComposition()
 let v1 = comp1.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!
-let a1 = comp1.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)!
 try v1.insertTimeRange(CMTimeRange(start: T(cutFrom), end: T(cutTo)), of: rv, at: .zero)
-if let ra { try a1.insertTimeRange(CMTimeRange(start: T(cutFrom), end: T(cutTo)), of: ra, at: .zero) }
+// Una reazione può essere muta (per esempio generata con l'AI): niente traccia audio vuota, l'export la rifiuta.
+if let ra {
+    let a1 = comp1.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)!
+    try a1.insertTimeRange(CMTimeRange(start: T(cutFrom), end: T(cutTo)), of: ra, at: .zero)
+}
 v1.preferredTransform = transform
 let overlay = textImage(text)
 let vc1 = try await AVMutableVideoComposition.videoComposition(with: comp1, applyingCIFiltersWithHandler: { req in
