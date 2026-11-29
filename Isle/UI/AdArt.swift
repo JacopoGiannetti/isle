@@ -10,6 +10,8 @@ import SwiftUI
 /// `-adCut demo -adShow magic|aurora -lang en`: la demo dell'app (UI ridisegnata, dito, didascalie) in Documents/ad-demo-<show>.
 /// `-adCut posts -lang en`: i post per la pagina Facebook (4:5 e uno sfondo 9:16) in Documents/posts.
 /// `-adCut vs`: la terza, "Normal habit tracker vs. mine", in Documents/ad-vs.
+/// `-adCut lists`: le immagini-checklist in stile Finch (una lista utile, un'isola, un animale, "Are you in?"),
+/// 4:5 e 9:16, in Documents/lists.
 /// `-adCut habits`: Isle come tracker di tutte le abitudini: tre abitudini, tre isole che crescono, la home
 /// con le tre isole, in Documents/ad-habits. `-adHook "riga 1|riga 2"`, `-adClean YES`, `-adTag x` come per la storia.
 /// La parte audio e il video li compone `scripts/ad-assemble.swift` sul Mac.
@@ -39,6 +41,8 @@ struct AdArt: View {
                 await AdRender().runVs { status = $0 }
             } else if cut == "habits" {
                 await AdRender().runHabits { status = $0 }
+            } else if cut == "lists" {
+                await AdRender().runLists { status = $0 }
             } else {
                 await AdRender().run { status = $0 }
             }
@@ -1259,6 +1263,126 @@ private final class AdRender {
         } else {
             endCard(t: t, from: VsCut.end, tagline: "The habit tracker you'll\nactually want to open.")
         }
+    }
+
+    // MARK: - Immagini-checklist: una lista utile con un'isola e un animale
+
+    private struct ListCard {
+        let id: String, title: String, items: [String], footer: String
+        let show: Showcase, animal: String
+        let top: UInt32, bottom: UInt32
+    }
+
+    private let listCards = [
+        ListCard(id: "sunday-reset", title: "It's Sunday, which means it's time to reset your week:",
+                 items: ["Tidy your room for 10 minutes", "Plan 3 easy meals", "Read 10 pages", "Take a slow walk", "Text someone you love"],
+                 footer: "Every one plants a seed on your island 🌱", show: .sunny, animal: "fox", top: 0xFFE7C2, bottom: 0xFFC9A8),
+        ListCard(id: "monday-tiny", title: "It's Monday. Tiny habits only:",
+                 items: ["Drink a glass of water", "Make your bed", "10 minutes outside", "Read 5 pages", "Phone out of the bedroom"],
+                 footer: "Tiny counts. Your island grows anyway 🌿", show: .savanna, animal: "deer", top: 0xDFF3E3, bottom: 0xB9E3C6),
+        ListCard(id: "evening-reset", title: "Your 20-minute evening reset:",
+                 items: ["Dishes done", "Lay out tomorrow's clothes", "Skincare", "Read 10 pages", "Lights off by 11"],
+                 footer: "Check in before bed. Wake up to new animals 🦉", show: .zen, animal: "owl", top: 0xE6E0FF, bottom: 0xC7BCF5),
+        ListCard(id: "stuck-habits", title: "Habits that finally stuck for me:",
+                 items: ["Reading before bed", "Gym 3 times a week", "Water as soon as I wake up", "No phone for the first 30 minutes"],
+                 footer: "Because skipping a day means a storm on my island 😭", show: .magic, animal: "rabbit", top: 0xFFE0EC, bottom: 0xF7BFD6),
+        ListCard(id: "island-taught", title: "Things my little island taught me:",
+                 items: ["Small beats big", "Missing one day is okay", "Missing a week is a storm", "Consistency can be cozy"],
+                 footer: "One habit a day. A whole world grows 🏝️", show: .arctic, animal: "arcticfox", top: 0xDDF0FA, bottom: 0xB4DCF0),
+        ListCard(id: "weekend-reset", title: "Your weekend reset checklist:",
+                 items: ["Laundry", "Clean out the fridge", "Fresh sheets", "Plan the week", "One thing just for you"],
+                 footer: "Every check-in plants a seed 🌱", show: .farm, animal: "hedgehog", top: 0xFFF1C9, bottom: 0xF6D98E),
+    ]
+
+    func runLists(_ report: @escaping (String) -> Void) async {
+        let dir = URL.documentsDirectory.appending(path: "lists")
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        for card in listCards {
+            report("Preparo \(card.id)…")
+            let w = await sim(card.show)
+            let isle = Thumbs.isle(w)
+            let pet = (animalByID[card.animal] ?? allAnimals[0]).map { AnimalArt.portrait($0, scale: 4) }
+            for (suffix, height) in [("4x5", 450.0), ("9x16", 640.0)] {
+                save(listView(card, isle: isle, pet: pet, height: height), "\(card.id)-\(suffix).png", in: dir, height: height)
+            }
+        }
+        report("Fatto: liste in\n\(dir.path)")
+        print("LISTS DONE -> \(dir.path)")
+    }
+
+    private func listView(_ c: ListCard, isle: UIImage?, pet: UIImage?, height: CGFloat) -> some View {
+        let tall = height > 500
+        return ZStack(alignment: .topLeading) {
+            LinearGradient(colors: [Color(hex: c.top), Color(hex: c.bottom)], startPoint: .top, endPoint: .bottom)
+            // Puntini leggeri, come la carta di un quaderno.
+            Canvas { ctx, sz in
+                var y: CGFloat = 8
+                while y < sz.height {
+                    var x: CGFloat = 8
+                    while x < sz.width {
+                        ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: 2.2, height: 2.2)), with: .color(Theme.ink.opacity(0.08)))
+                        x += 16
+                    }
+                    y += 16
+                }
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 5) {
+                    IsleMark(size: 18)
+                    Text("Isle").font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(Theme.ink.opacity(0.7))
+                }
+                .padding(.top, tall ? 58 : 20)
+                Text(c.title)
+                    .font(.system(size: tall ? 27 : 23, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, tall ? 12 : 8)
+                VStack(alignment: .leading, spacing: tall ? 11 : 6) {
+                    ForEach(Array(c.items.enumerated()), id: \.offset) { i, item in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("\(i + 1).").font(.system(size: tall ? 18 : 15.5, weight: .heavy, design: .rounded))
+                                .foregroundStyle(Theme.green)
+                            Text(item).font(.system(size: tall ? 18 : 15.5, weight: .semibold, design: .rounded))
+                                .foregroundStyle(Theme.ink.opacity(0.88))
+                        }
+                    }
+                }
+                .padding(.top, tall ? 20 : 12)
+                Text(c.footer)
+                    .font(.system(size: tall ? 15 : 13, weight: .bold, design: .rounded))
+                    .foregroundStyle(Theme.ink.opacity(0.7))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, tall ? 18 : 10)
+                Spacer(minLength: 0)
+                // In basso: l'animale sopra il bottone a sinistra, l'isola a destra.
+                HStack(alignment: .bottom, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let pet {
+                            Image(uiImage: pet).resizable().scaledToFit().frame(width: tall ? 104 : 74, height: tall ? 104 : 74)
+                                .shadow(color: Color(hex: 0x10202A, opacity: 0.18), radius: 6, y: 3)
+                        }
+                        Text("Are you in? 🌱")
+                            .font(.system(size: tall ? 19 : 16, weight: .heavy, design: .rounded))
+                            .foregroundStyle(.white)
+                            .fixedSize()
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 9)
+                            .background(Capsule().fill(Theme.green))
+                            .shadow(color: Color(hex: 0x10202A, opacity: 0.2), radius: 8, y: 4)
+                    }
+                    Spacer(minLength: 0)
+                    if let isle {
+                        Image(uiImage: isle).resizable().scaledToFit().frame(width: tall ? 196 : 170)
+                            .offset(x: tall ? 0 : 10)
+                    }
+                }
+                .padding(.bottom, tall ? 74 : 16)
+            }
+            .frame(width: 316, height: height, alignment: .topLeading)
+            .padding(.horizontal, 22)
+        }
+        .frame(width: 360, height: height)
     }
 
     // MARK: - Tutte le abitudini: ogni abitudine ha la sua isola
