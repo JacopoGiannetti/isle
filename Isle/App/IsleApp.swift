@@ -232,6 +232,8 @@ enum Launch {
             // `-demoTitle Reading -demoQuestion "Did you read today?"`: per le registrazioni delle ad.
             if let title = d.string(forKey: "demoTitle") { h.title = title }
             if let question = d.string(forKey: "demoQuestion") { h.question = question }
+            // `-demoMix 1`: giorni fatti, sgarri e giorni senza risposta mescolati, per il calendario.
+            if d.bool(forKey: "demoMix") { Demo.mix(&h) }
             #endif
             Store.shared.habits = [h]
             Store.shared.seenIntro = true

@@ -347,4 +347,32 @@ enum Demo {
         Demo.extend(&h, days: days, from: start.addingTimeInterval(3600))
         return h
     }
+    #if DEBUG
+    /// Rimescola le risposte finte: qualche giorno senza risposta, qualche "no" (o sgarro),
+    /// e per chi lo fa più volte al giorno qualche giornata a metà. L'ultimo giorno resta fatto.
+    static func mix(_ h: inout Habit) {
+        guard let firstDay = h.answers.map(\.day).min(), let lastDay = h.answers.map(\.day).max() else { return }
+        var out: [Answer] = []
+        for a in h.answers.sorted(by: { $0.at < $1.at }) {
+            let i = a.day - firstDay
+            if a.day == lastDay { out.append(a); continue }
+            if h.rhythm.isWeekly {
+                if i % 11 == 5 { out.append(Answer(day: a.day, good: false, at: a.at)) }
+                else if [0, 2, 4].contains(i % 7) { out.append(a) }
+                continue
+            }
+            if i % 7 == 2 { continue }
+            if i % 9 == 4 {
+                out.append(Answer(day: a.day, good: false, at: a.at))
+                if h.kind == .quit { h.relapses.append(Relapse(id: "demo-r\(i)", at: a.at, x: 0, y: 0, soft: true)) }
+                continue
+            }
+            out.append(a)
+            if case .perDay(let n) = h.rhythm, i % 4 != 1 {
+                for k in 1..<max(1, n) { out.append(Answer(day: a.day, good: true, at: a.at.addingTimeInterval(Double(k) * 60))) }
+            }
+        }
+        h.answers = out
+    }
+    #endif
 }
