@@ -209,6 +209,40 @@ enum Habitat: String, CaseIterable, Identifiable {
     }
 }
 
+extension Habitat {
+    /// Nei due villaggi si costruisce invece di piantare, e ci vivono abitanti: cambiano le parole, non le regole.
+    var built: Bool { self == .village || self == .santa }
+
+    /// La stessa frase, con le parole del villaggio dove servono. Si usa così: `L(land.word("Piante"))`.
+    func word(_ key: String) -> String { built ? (builtWords[key] ?? key) : key }
+}
+
+extension AnimalSpecies {
+    /// Il mondo in cui vive questa specie.
+    var land: Habitat { Habitat.allCases.first { h in h.animals.contains { $0.id == id } } ?? .forest }
+}
+
+private let builtWords: [String: String] = [
+    "Piante": "Edifici",
+    "Animali": "Abitanti",
+    "1 pianta": "1 edificio",
+    "%d piante": "%d edifici",
+    "1 animale": "1 abitante",
+    "%d animali": "%d abitanti",
+    "Piantato da te il giorno %d": "Costruito da te il giorno %d",
+    "%@ che pianti, dopo %d giorni": "%@ che costruisci, dopo %d giorni",
+    "Animale da scoprire": "Abitante da scoprire",
+    "Rendono l'isola viva, ma non contano tra i suoi animali.": "Rendono l'isola viva, ma non contano tra i suoi abitanti.",
+    "Ancora nessuno. Pianta fiori e alberi: i primi visitatori arrivano presto.": "Ancora nessuno. Costruisci le prime case: i primi abitanti arrivano presto.",
+    "Cosa pianti?": "Cosa costruisci?",
+    "Dove vuoi piantare %@?": "Dove vuoi costruire %@?",
+    "Attira un animale Speciale: %@": "Attira un abitante Speciale: %@",
+    "%@ %@ che pianti %@ dopo %d giorni": "%@ %@ che costruisci %@ dopo %d giorni",
+    "Ha cominciato a piovere. Gli animali cercano riparo.": "Ha cominciato a piovere. Gli abitanti cercano riparo.",
+    "Pioggia e vento: %d animale se n'è andato.": "Pioggia e vento: %d abitante se n'è andato.",
+    "Pioggia e vento: %d animali se ne sono andati.": "Pioggia e vento: %d abitanti se ne sono andati.",
+]
+
 /// I colori della terra di un mondo: la superficie delle caselle, i loro fianchi e la roccia sotto l'isola.
 struct Terrain {
     enum Surface { case grass, fern, dry, snow, moss, meadow }

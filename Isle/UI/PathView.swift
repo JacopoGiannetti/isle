@@ -36,7 +36,7 @@ struct PathView: View {
                     Text(L("Il Sentiero")).font(.cozy(24, .bold))
                         .foregroundStyle(dark ? .white : Theme.ink)
                     Spacer(minLength: 0)
-                    TabSwitch(tab: $tab, accent: zoneColors(Int(z.rounded()) + 1).main, dark: dark)
+                    TabSwitch(tab: $tab, accent: zoneColors(Int(z.rounded()) + 1).main, dark: dark, land: controller.world.habitat)
                 }
                 header(day: day, dark: dark)
             }
@@ -125,12 +125,13 @@ private struct TabSwitch: View {
     @Binding var tab: Int
     let accent: Color
     let dark: Bool
+    var land = Habitat.forest
     @Namespace private var ns
 
     var body: some View {
         HStack(spacing: 2) {
-            item(0, L("Piante"), icon: "leaf.fill")
-            item(1, L("Animali"), icon: "pawprint.fill")
+            item(0, L(land.word("Piante")), icon: "leaf.fill")
+            item(1, L(land.word("Animali")), icon: "pawprint.fill")
         }
         .padding(3)
         .background(Capsule().fill(.white.opacity(dark ? 0.12 : 0.5)))
@@ -331,7 +332,7 @@ private struct TrailStop: View {
                     Image(uiImage: Thumbs.evolved(sp.id)).resizable().scaledToFit().frame(width: 26, height: 26)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(Lf("Evoluzione: %@", evo.name)).font(.cozy(12, .bold)).foregroundStyle(Theme.ink)
-                        Text(Lf("%@ che pianti, dopo %d giorni", sp.firstWho, Int(sp.evolveDays)))
+                        Text(Lf(sp.land.word("%@ che pianti, dopo %d giorni"), sp.firstWho, Int(sp.evolveDays)))
                             .font(.cozy(11)).foregroundStyle(Theme.muted)
                     }
                     Spacer(minLength: 0)
@@ -417,7 +418,7 @@ struct AnimalDot: View {
             .contentShape(Circle())
         }
         .buttonStyle(DotPress())
-        .accessibilityLabel(animalRevealed(sp, met: met) ? sp.name : L("Animale da scoprire"))
+        .accessibilityLabel(animalRevealed(sp, met: met) ? sp.name : L(sp.land.word("Animale da scoprire")))
     }
 }
 
@@ -462,7 +463,7 @@ private struct AnimalAlbum: View {
                     }
                     .id(title)
                     if !list[0].named {
-                        Text(L("Rendono l'isola viva, ma non contano tra i suoi animali."))
+                        Text(L(world.habitat.word("Rendono l'isola viva, ma non contano tra i suoi animali.")))
                             .font(.cozy(13)).foregroundStyle(dark ? .white.opacity(0.8) : Theme.muted)
                     }
                     CardGrid(items: list) { sp in

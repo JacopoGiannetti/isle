@@ -870,7 +870,7 @@ private struct State {
         let trees = alive.filter { $0.isTree && $0.mature && !$0.dry }
         switch k {
         case 2:
-            note(t, L("Ha cominciato a piovere. Gli animali cercano riparo."), focus: nil, kind: .weather)
+            note(t, L(h.land.word("Ha cominciato a piovere. Gli animali cercano riparo.")), focus: nil, kind: .weather)
         case 3:
             var fled = 0
             for a in residents.values.sorted(by: { $0.id < $1.id }) where a.babyOf == nil {
@@ -879,8 +879,8 @@ private struct State {
                 leave(a.id, at: t, why: L("Fuggito per la tempesta"))
                 if named { fled += 1 }
             }
-            note(t, fled > 0 ? (fled == 1 ? Lf("Pioggia e vento: %d animale se n'è andato.", fled)
-                                          : Lf("Pioggia e vento: %d animali se ne sono andati.", fled))
+            note(t, fled > 0 ? (fled == 1 ? Lf(h.land.word("Pioggia e vento: %d animale se n'è andato."), fled)
+                                          : Lf(h.land.word("Pioggia e vento: %d animali se ne sono andati."), fled))
                              : L("Pioggia e vento sull'isola."), focus: nil, kind: .weather)
         case 4:
             for el in flora where r.chance(0.5) { kill(el.id, at: t) }

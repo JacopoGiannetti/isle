@@ -523,7 +523,7 @@ struct WorldView: View {
 
     private var statsLine: String {
         let p = c.world.plantCount, a = c.world.animalCount
-        return [dayLabel, p == 1 ? L("1 pianta") : Lf("%d piante", p), a == 1 ? L("1 animale") : Lf("%d animali", a)].joined(separator: L(" · "))
+        return [dayLabel, p == 1 ? L(c.world.habitat.word("1 pianta")) : Lf(c.world.habitat.word("%d piante"), p), a == 1 ? L(c.world.habitat.word("1 animale")) : Lf(c.world.habitat.word("%d animali"), a)].joined(separator: L(" · "))
     }
 
     private var dayLabel: String {
@@ -786,7 +786,7 @@ struct WorldView: View {
                 HStack(spacing: 12) {
                     Image(uiImage: Thumbs.plant(sp.id, rare: false)).resizable().scaledToFit().frame(width: 44, height: 44)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(Lf("Dove vuoi piantare %@?", sp.withArticle)).font(.cozy(17, .bold)).foregroundStyle(Theme.ink)
+                        Text(Lf(sp.land.word("Dove vuoi piantare %@?"), sp.withArticle)).font(.cozy(17, .bold)).foregroundStyle(Theme.ink)
                         Text(L("Tocca una casella illuminata.")).font(.cozy(14)).foregroundStyle(Theme.muted)
                     }
                     Spacer(minLength: 0)

@@ -10,7 +10,7 @@ struct DiaryView: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(L("Diario dell'isola")).font(.cozy(28, .bold)).foregroundStyle(Theme.ink)
-                SegmentedBar(selection: $tab, items: [(0, L("Abitanti")), (1, L("Piante")), (2, L("Storia"))])
+                SegmentedBar(selection: $tab, items: [(0, L("Abitanti")), (1, L(w.habitat.word("Piante"))), (2, L("Storia"))])
             }
             .padding(.horizontal, 18)
             .padding(.top, 24)
@@ -37,7 +37,7 @@ struct DiaryView: View {
         let ambient = Dictionary(grouping: w.residents.filter { !(animalByID[$0.species]?.named ?? true) }, by: \.species)
             .sorted { $0.value.count > $1.value.count }
         if w.residents.isEmpty {
-            empty(L("Ancora nessuno. Pianta fiori e alberi: i primi visitatori arrivano presto."))
+            empty(L(w.habitat.word("Ancora nessuno. Pianta fiori e alberi: i primi visitatori arrivano presto.")))
         }
         ForEach(named) { r in
             if let sp = animalByID[r.species] {
@@ -51,7 +51,7 @@ struct DiaryView: View {
         if !ambient.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L("Atmosfera")).font(.cozy(14, .bold)).foregroundStyle(Theme.muted)
-                Text(L("Rendono l'isola viva, ma non contano tra i suoi animali."))
+                Text(L(w.habitat.word("Rendono l'isola viva, ma non contano tra i suoi animali.")))
                     .font(.cozy(12)).foregroundStyle(Theme.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 10)
@@ -116,7 +116,7 @@ struct DiaryView: View {
 
     private func plantLine(_ e: Element) -> String {
         switch e.kind {
-        case .plant: return Lf("Piantato da te il giorno %d", e.day)
+        case .plant: return Lf(controller.world.habitat.word("Piantato da te il giorno %d"), e.day)
         case .sapling:
             let left = controller.world.daysToMature(e)
             if e.isBuilding {

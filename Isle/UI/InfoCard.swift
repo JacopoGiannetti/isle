@@ -95,7 +95,7 @@ struct InfoCard: View {
         if e.isSource { return L("C'è da quando è nata l'isola") }
         if e.dry { return L("Seccato dalla tempesta · torna verde dopo tre risposte buone") }
         switch e.kind {
-        case .plant: return Lf("Piantato da te il giorno %d", e.day)
+        case .plant: return Lf(controller.world.habitat.word("Piantato da te il giorno %d"), e.day)
         case .sapling:
             let left = controller.world.daysToMature(e)
             if e.isBuilding {
@@ -112,7 +112,7 @@ struct InfoCard: View {
     private func evolutionLine(_ e: Element, _ sp: Species, _ evo: Evolution) -> String? {
         if e.evolved {
             guard let a = animalByID[evo.animal] else { return nil }
-            return Lf("Attira un animale Speciale: %@", a.name)
+            return Lf(controller.world.habitat.word("Attira un animale Speciale: %@"), a.name)
         }
         guard let at = controller.world.evolveAt[e.id] else { return nil }
         let left = Int((at.timeIntervalSince(controller.world.now) / 86400).rounded(.up))

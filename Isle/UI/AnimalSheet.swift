@@ -170,7 +170,7 @@ struct AnimalSheet: View {
                     Image(uiImage: Thumbs.evolved(from)).resizable().scaledToFit().frame(width: 48, height: 48)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(evo.name).font(.cozy(15, .bold)).foregroundStyle(Theme.ink)
-                        Text(Lf("%@ %@ che pianti %@ dopo %d giorni", base.firstWho, base.name, base.evolveVerb, Int(base.evolveDays)))
+                        Text(Lf(world.habitat.word("%@ %@ che pianti %@ dopo %d giorni"), base.firstWho, base.name, base.evolveVerb, Int(base.evolveDays)))
                             .font(.cozy(13, .medium)).foregroundStyle(Theme.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }

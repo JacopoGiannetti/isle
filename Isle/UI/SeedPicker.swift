@@ -12,7 +12,7 @@ struct SeedPicker: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(L("Cosa pianti?")).font(.cozy(28, .bold)).foregroundStyle(Theme.ink)
+                    Text(L(w.habitat.word("Cosa pianti?"))).font(.cozy(28, .bold)).foregroundStyle(Theme.ink)
                     if let h {
                         Text(h.seedsPending == 1 ? L("Hai un seme. Se non lo pianti entro domani, lo pianta il vento.") : Lf("Hai %d semi.", h.seedsPending))
                             .font(.cozy(15)).foregroundStyle(Theme.muted)
