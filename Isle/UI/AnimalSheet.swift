@@ -282,7 +282,8 @@ private struct AnimalHero: View {
 
     var body: some View {
         let c = Theme.rarity(rarity)
-        TimelineView(.animation) { tl in
+        // Movimenti lenti: 30 fotogrammi bastano, senza limite sarebbero 120 sugli schermi veloci.
+        TimelineView(.animation(minimumInterval: 1.0 / 30)) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate
             ZStack {
                 if rarity == .legendary { Rays(color: c, t: t).frame(width: 300, height: 300) }
@@ -379,10 +380,14 @@ private struct Sparkles: View {
                 let y = size.height * (1.05 - phase * 1.1)
                 let alpha = sin(phase * .pi)
                 let s = r.range(2.5, 5.5) * (0.7 + 0.3 * sin(t * 3 + Double(i)))
-                var halo = ctx
-                halo.addFilter(.blur(radius: s))
-                halo.fill(Path(ellipseIn: CGRect(x: x - s * 1.6, y: y - s * 1.6, width: s * 3.2, height: s * 3.2)),
-                          with: .color(tint.opacity(0.5 * alpha)))
+                // L'alone è una sfumatura: una sfocatura per scintilla a ogni fotogramma costava troppo.
+                let glow = s * 3.2
+                let c = CGPoint(x: x, y: y)
+                ctx.fill(Path(ellipseIn: CGRect(x: x - glow, y: y - glow, width: glow * 2, height: glow * 2)),
+                         with: .radialGradient(Gradient(stops: [.init(color: tint.opacity(0.5 * alpha), location: 0),
+                                                                .init(color: tint.opacity(0.32 * alpha), location: 0.4),
+                                                                .init(color: tint.opacity(0), location: 1)]),
+                                               center: c, startRadius: 0, endRadius: glow))
                 ctx.fill(star(at: CGPoint(x: x, y: y), size: s), with: .color(color.opacity(alpha)))
             }
         }
@@ -409,7 +414,7 @@ private struct ShimmerText: View {
     var body: some View {
         let label = Text(text).font(.cozy(size, .bold))
         if shimmer {
-            TimelineView(.animation) { tl in
+            TimelineView(.animation(minimumInterval: 1.0 / 30)) { tl in
                 let t = tl.date.timeIntervalSinceReferenceDate
                 let p = (t / 3.2).truncatingRemainder(dividingBy: 1) * 1.8 - 0.4
                 label.foregroundStyle(Theme.ink)

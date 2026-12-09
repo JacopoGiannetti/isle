@@ -41,9 +41,12 @@ struct WorldView: View {
 
     var body: some View {
         let _ = Perf.count("worldView")
+        // Sotto un menu a tutta altezza l'isola non si vede: ferma, lascia al menu tutto il telefono.
+        // I Semi restano a mezza altezza con l'isola viva sopra.
+        let covered = sheet != nil && sheet != .seeds && c.scene.hasDrawn
         ZStack {
-            SkyView(scene: c.scene)
-            LitScene(scene: c.scene, debug: Self.showFPS ? [.showsFPS, .showsNodeCount, .showsDrawCount] : [])
+            SkyView(scene: c.scene, paused: covered)
+            LitScene(scene: c.scene, paused: covered, debug: Self.showFPS ? [.showsFPS, .showsNodeCount, .showsDrawCount] : [])
                 .ignoresSafeArea()
             VStack(spacing: 10) {
                 if c.editing {

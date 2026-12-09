@@ -6,21 +6,21 @@ struct PathView: View {
     @Environment(Store.self) private var store
     @State private var tab = 0
     @State private var animal: AnimalSpecies?
-    /// Dove stanno i titoli delle zone nella colonna, e quanto hai scorso: servono allo sfondo.
-    @State private var bannerY: [Int: CGFloat] = [:]
-    @State private var scroll: [CGFloat] = [0, 700]
-    /// Passando agli Animali lo sfondo resta quello che avevi sul Sentiero.
-    @State private var lastZone: Double?
+    /// Quanto hai scorso e in che zona sei: lo legge solo lo sfondo, così scorrendo
+    /// si ridisegna lui e non tutta la colonna.
+    @State private var place = PathPlace()
+    /// Cambiano solo passando da una zona all'altra: testo chiaro sulle zone scure, colore della zona.
+    @State private var dark = false
+    @State private var accent = 1
 
-    /// La zona che stai guardando, continua: a metà strada tra due zone lo sfondo è metà e metà.
-    private func zone(day: Int) -> Double {
-        let land = controller.world.habitat
-        guard tab == 0 else { return lastZone ?? Double(land.phase(for: day).index - 1) }
-        let y = scroll[0], h = scroll[1]
-        return land.phases.dropFirst().reduce(0.0) { z, ph in
-            guard let b = bannerY[ph.index] else { return z }
-            return z + smoothstep(Double(h * 0.95), Double(h * 0.3), Double(b - y))
-        }
+    /// Passando agli Animali lo sfondo resta quello che avevi sul Sentiero.
+    private func moved() {
+        guard tab == 0 else { return }
+        let z = place.refresh(controller.world.habitat)
+        let d = PathBackdrop.isDark(z)
+        if d != dark { dark = d }
+        let a = Int(z.rounded()) + 1
+        if a != accent { accent = a }
     }
 
     var body: some View {
@@ -28,15 +28,13 @@ struct PathView: View {
         let day = w.pathDay
         let h = store.habit(controller.habitID)
         let open: (AnimalSpecies) -> Void = { animal = $0 }
-        let z = zone(day: day)
-        let dark = PathBackdrop.isDark(z)
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
                     Text(L("Il Sentiero")).font(.cozy(24, .bold))
                         .foregroundStyle(dark ? .white : Theme.ink)
                     Spacer(minLength: 0)
-                    TabSwitch(tab: $tab, accent: zoneColors(Int(z.rounded()) + 1).main, dark: dark, land: controller.world.habitat)
+                    TabSwitch(tab: $tab, accent: zoneColors(accent).main, dark: dark, land: controller.world.habitat)
                 }
                 header(day: day, dark: dark)
             }
@@ -48,7 +46,7 @@ struct PathView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     if tab == 0 {
-                        PlantTrail(day: day, habit: h, world: w, onAnimal: open) { i, y in bannerY[i] = y }
+                        PlantTrail(day: day, habit: h, world: w, onAnimal: open) { i, y in place.bannerY[i] = y; moved() }
                             .padding(.horizontal, 20)
                             .padding(.bottom, 40)
                     } else {
@@ -58,7 +56,10 @@ struct PathView: View {
                     }
                 }
                 .onScrollGeometryChange(for: [CGFloat].self) { g in [g.contentOffset.y + g.contentInsets.top, g.containerSize.height] } action: { _, v in
-                    if tab == 0 { scroll = v }
+                    guard tab == 0 else { return }
+                    place.height = v[1]
+                    place.y = v[0]
+                    moved()
                 }
                 #if DEBUG
                 .onAppear {
@@ -69,8 +70,7 @@ struct PathView: View {
                 #endif
             }
         }
-        .background { PathBackdrop(land: w.habitat, zone: z, scroll: tab == 0 ? scroll[0] : 0, fps: tab == 0 ? 30 : 12) }
-        .onChange(of: z, initial: true) { _, v in if tab == 0 { lastZone = v } }
+        .background { PathSky(land: w.habitat, place: place, still: tab != 0, covered: animal != nil) }
         .sheet(item: $animal) { sp in
             AnimalSheet(sp: sp, world: w)
                 .presentationDetents([.large])
@@ -117,6 +117,41 @@ struct PathView: View {
                     .frame(height: 4)
             }
         }
+    }
+}
+
+/// Dove sei nel Sentiero. È osservabile ma la vista principale non ne legge i valori:
+/// li legge solo lo sfondo, l'unico che deve seguire il dito.
+@Observable @MainActor
+private final class PathPlace {
+    var y: CGFloat = 0
+    /// La zona che stai guardando, continua: a metà strada tra due zone lo sfondo è metà e metà.
+    var zone: Double = 0
+    @ObservationIgnored var height: CGFloat = 700
+    /// Dove stanno i titoli delle zone nella colonna.
+    @ObservationIgnored var bannerY: [Int: CGFloat] = [:]
+
+    @discardableResult
+    func refresh(_ land: Habitat) -> Double {
+        let z = land.phases.dropFirst().reduce(0.0) { z, ph in
+            guard let b = bannerY[ph.index] else { return z }
+            return z + smoothstep(Double(height * 0.95), Double(height * 0.3), Double(b - y))
+        }
+        if z != zone { zone = z }
+        return z
+    }
+}
+
+private struct PathSky: View {
+    let land: Habitat
+    let place: PathPlace
+    /// Dietro gli Animali lo sfondo resta fermo sulla zona di prima.
+    let still: Bool
+    /// Sotto la scheda di un animale non si vede: quasi fermo, lascia alla scheda tutto il telefono.
+    let covered: Bool
+
+    var body: some View {
+        PathBackdrop(land: land, zone: place.zone, scroll: still ? 0 : place.y, fps: covered ? 1 : (still ? 12 : 30))
     }
 }
 
