@@ -162,6 +162,18 @@ struct Showcase {
     ], fill: Fill(back: [k("appletree"), k("olive"), k("olive", rare: true), k("appletree", rare: true)],
                   side: [k("wheat"), k("haybale"), k("sunflower"), k("vineyard"), k("appletree")],
                   front: [k("carrots"), k("tomatoes"), k("pumpkins"), k("wheat", rare: true)]), land: .farm)
+    /// Il villaggio la sera della festa: il castello in fondo, la piazza con la fontana al centro, gli orti davanti.
+    static let village = Showcase(id: "village", sky: .clear, hour: 18.5, title: "Sera di festa", plan: [
+        s("castle", 0, -3), s("belltower", -2, -1), s("clocktower", 2, -1),
+        s("squarefountain", 0, 1), s("squareoak", -2.5, 1.5), s("stage", 2.5, 1.5),
+        s("inn", -4.5, -0.5), s("stonehouse", 4, 0), s("stonehouse", -3.5, -2.5, rare: true),
+        s("woodhouse", 3, -3), s("woodhouse", 5.5, -1.5, rare: true), s("lighthouse", -5, -3),
+        s("bakery", -4.5, 2.5), s("forge", 4.5, 2.5), s("market", 0, 3), s("stonebridge", -3, 4, rare: true),
+        s("hut", 3, 4), s("vwell", 1.5, 4.5), s("campfire", -0.5, 4.5), s("woodshed", 5.5, 0.5),
+        s("veggiepatch", -1.5, 5.5), s("bigpatch", 0.5, 5.5), s("pen", 4.5, 4.5),
+    ], fill: Fill(back: [k("squareoak"), k("woodhouse"), k("squareoak", rare: true), k("hut")],
+                  side: [k("hut"), k("woodshed"), k("veggiepatch"), k("squareoak"), k("woodhouse")],
+                  front: [k("veggiepatch"), k("bigpatch"), k("campfire"), k("veggiepatch", rare: true)]), land: .village)
 
     /// Il giardino del giorno 100: la quercia al centro, i ciliegi intorno,
     /// l'acqua a sinistra, il bosco a destra e il prato davanti.

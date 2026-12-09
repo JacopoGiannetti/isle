@@ -119,6 +119,10 @@ struct DiaryView: View {
         case .plant: return Lf("Piantato da te il giorno %d", e.day)
         case .sapling:
             let left = controller.world.daysToMature(e)
+            if e.isBuilding {
+                if left > 0 { return left == 1 ? L("Cantiere · finito domani") : Lf("Cantiere · finito tra %d giorni", left) }
+                return Lf("Costruito dal villaggio, giorno %d", e.day)
+            }
             if left > 0 { return left == 1 ? L("Diventa albero domani") : Lf("Diventa albero tra %d giorni", left) }
             return Lf("Nato da un seme caduto, giorno %d", e.day)
         case .crater: return e.rare ? L("Era un cratere. Ora è uno stagno.") : L("Si sta richiudendo")

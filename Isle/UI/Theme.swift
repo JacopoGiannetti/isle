@@ -320,6 +320,7 @@ enum Thumbs {
 
     static let seed = Art.seed().image
     static let sprout = Art.sprout().image
+    static let site = Art.site().image
 
     static func plant(_ id: String, rare: Bool) -> UIImage {
         let key = "p\(id)\(rare)"
@@ -361,7 +362,7 @@ enum Thumbs {
 
     static func element(_ el: Element) -> UIImage {
         switch el.kind {
-        case .sapling where !el.mature: return sprout
+        case .sapling where !el.mature: return el.isBuilding ? site : sprout
         case .plant(let s), .sapling(let s): return el.evolved ? evolved(s, rare: el.rare) : plant(s, rare: el.rare)
         case .flora(let f): return flora(f)
         case .crater: return Art.crater(el.rare ? 3 : 0, land: el.land).image

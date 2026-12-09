@@ -89,6 +89,13 @@ struct PathBackdrop: View {
             Look(sky: [0x2C2850, 0x68486C, 0xDC8858], hills: [0x483848, 0x342838, 0x241A28], glow: (0.25, 0.7, 0xFFB86A, 0.5)),
             legend,
         ]
+        case .village: return [
+            Look(sky: [0xBEE0F0, 0xE8F0E2, 0xF8F0D8], hills: [0xB2D48A, 0x98C270, 0x82AE5E], glow: (0.8, 0.1, 0xFFF2B8, 0.5)),
+            Look(sky: [0xA8D8EC, 0xDCEEE4, 0xF4F0D6], hills: [0xA6CC80, 0x8AB868, 0xB89A70], glow: (0.18, 0.08, 0xFFF6D0, 0.55)),
+            Look(sky: [0xF2CCA0, 0xF6E0BC, 0xFCF0D8], hills: [0xA8C078, 0xC8A878, 0xA88A64], glow: (0.75, 0.2, 0xFFE2A8, 0.6), calm: 0.6),
+            Look(sky: [0x262A54, 0x5A4670, 0xD8805A], hills: [0x44384C, 0x30283A, 0x221A2A], glow: (0.3, 0.68, 0xFFB86A, 0.5)),
+            legend,
+        ]
         }
     }
 
@@ -147,14 +154,14 @@ struct PathBackdrop: View {
     /// Nel cielo, dietro le colline.
     private static func sky(_ land: Habitat, _ z: Int, _ c: inout GraphicsContext, _ size: CGSize, t: Double) {
         switch (land, z) {
-        case (.forest, 1), (.prehistoric, 0), (.savanna, 0), (.zen, 0), (.farm, 1): rays(&c, size, t: t)
+        case (.forest, 1), (.prehistoric, 0), (.savanna, 0), (.zen, 0), (.farm, 1), (.village, 0): rays(&c, size, t: t)
         case (.forest, 3): sparkleSky(&c, size, t: t, count: 18, colors: [0xBFF6FF, 0xFFC8F0])
-        case (.savanna, 3), (.zen, 3), (.farm, 3): sparkleSky(&c, size, t: t, count: 30, colors: [0xFFF6E0, 0xFFFFFF])
+        case (.savanna, 3), (.zen, 3), (.farm, 3), (.village, 3): sparkleSky(&c, size, t: t, count: 30, colors: [0xFFF6E0, 0xFFFFFF])
         case (.arctic, 3):
             sparkleSky(&c, size, t: t, count: 34, colors: [0xDFFBFF, 0xFFFFFF])
             auroraBand(&c, size, t: t, colors: [0x5CF2A8, 0x6AD8FF])
         case (.prehistoric, 3): sparkleSky(&c, size, t: t, count: 10, colors: [0xFFD0A0])
-        case (.savanna, 1), (.farm, 0): birds(&c, size, t: t)
+        case (.savanna, 1), (.farm, 0), (.village, 1): birds(&c, size, t: t)
         default: break
         }
     }
@@ -235,6 +242,16 @@ struct PathBackdrop: View {
         case (.farm, 3, 1): stringLights(&c, size, r, t: t)
         case (.farm, 3, 2): pumpkins(&c, size, r, t: t)
         case (.farm, 4, 0): windmills(&c, size, r, x: [0.3], color: Color(hex: 0x1A1836), t: t)
+        // Villaggio
+        case (.village, 0, 1): fences(&c, size, r, color: Color(hex: 0xB08A60))
+        case (.village, 0, 2): bushes(&c, size, r, color: Color(hex: 0x6EA052))
+        case (.village, 1, 0): barns(&c, size, r, x: [0.24, 0.68], color: Color(hex: 0xB07A4E), lit: false)
+        case (.village, 1, 1): roundTrees(&c, size, r, crown: Color(hex: 0x5E9E48), fruit: Color(hex: 0x8AC466), count: 5)
+        case (.village, 2, 0): barns(&c, size, r, x: [0.18, 0.5, 0.8], color: Color(hex: 0xB8AE9E), lit: false)
+        case (.village, 2, 1): fences(&c, size, r, color: Color(hex: 0x8A7A62))
+        case (.village, 3, 0): barns(&c, size, r, x: [0.2, 0.52, 0.8], color: Color(hex: 0x1E1622), lit: true)
+        case (.village, 3, 1): stringLights(&c, size, r, t: t)
+        case (.village, 4, 0): barns(&c, size, r, x: [0.3, 0.66], color: Color(hex: 0x1A1836), lit: true)
         default: break
         }
     }
@@ -266,6 +283,9 @@ struct PathBackdrop: View {
         case (.farm, 1): falling(&c, size, t: t, colors: [0x8CC25A, 0xF4C850], count: 8)
         case (.farm, 2): drifters(&c, size, t: t, count: 14, color: 0xFFE69A, size: 2, rise: true, glow: false)
         case (.farm, 3): drifters(&c, size, t: t, count: 18, color: 0xFFE27A, size: 1.8, rise: false, glow: true)
+        case (.village, 0): drifters(&c, size, t: t, count: 8, color: 0xFFFFFF, size: 2.4, rise: false, glow: false)
+        case (.village, 2): drifters(&c, size, t: t, count: 10, color: 0xFFFFFF, size: 2.6, rise: true, glow: false)
+        case (.village, 3): drifters(&c, size, t: t, count: 20, color: 0xFFD27A, size: 1.8, rise: false, glow: true)
         default: break
         }
     }

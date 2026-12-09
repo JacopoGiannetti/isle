@@ -658,6 +658,7 @@ private struct StoreWorlds: View {
         case .arctic: return "polarbear"
         case .zen: return "redpanda"
         case .farm: return "cow"
+        case .village: return "cat"
         case .prehistoric: return "triceratops"
         }
     }

@@ -180,6 +180,7 @@ enum Textures {
     }
 
     static var sproutTex: Tex { tex("sprout") { Art.sprout() } }
+    static var siteTex: Tex { tex("site") { Art.site() } }
     static var shadow: Tex { tex("shadow") { Paint.groundShadow() } }
     static var glow: Tex { tex("glow") { Art.glow() } }
     static var sparkle: Tex { tex("sparkle") { Art.sparkle() } }

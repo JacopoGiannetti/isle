@@ -46,6 +46,8 @@ struct Element: Identifiable {
     }
 
     var isTree: Bool { speciesID.flatMap { speciesByID[$0] }?.kind == .tree }
+    /// Nato da solo accanto a un edificio: finché non è finito è un cantiere, poi un edificio come gli altri.
+    var isBuilding: Bool { speciesID.flatMap { speciesByID[$0] }?.builds == true }
     var isWater: Bool {
         if case .crater = kind { return true }
         if isSource { return true }
@@ -68,7 +70,8 @@ struct Element: Identifiable {
     var name: String {
         if isSource { return land.sourceName }
         switch kind {
-        case .sapling(let s) where !mature: return Lf("Germoglio di %@", speciesByID[s]?.name ?? s)
+        case .sapling(let s) where !mature:
+            return Lf(speciesByID[s]?.builds == true ? "Cantiere: %@" : "Germoglio di %@", speciesByID[s]?.name ?? s)
         case .plant(let s), .sapling(let s):
             if evolved, let e = evolutions[s] { return e.name }
             return speciesByID[s]?.displayName(rare: rare) ?? s
@@ -119,7 +122,7 @@ struct Lure {
             }
             return Lf("%@ del giorno %d", who, day)
         }
-        let name = !mature ? Lf("Germoglio di %@", sp.name)
+        let name = !mature ? Lf(sp.builds ? "Cantiere: %@" : "Germoglio di %@", sp.name)
             : evolved ? evolutions[species]?.name ?? sp.name
             : sp.displayName(rare: rare)
         let fem = mature && (evolved ? evolutions[species]?.feminine == true : sp.isFeminine)
@@ -665,7 +668,7 @@ private struct State {
             grown.mature = true
             add(grown)
             if let name = speciesByID[sp]?.displayName(rare: s.rare) {
-                note(t, Lf("Il germoglio è cresciuto: ora è %@", name), focus: id, rare: s.rare)
+                note(t, Lf(speciesByID[sp]?.builds == true ? "Il cantiere è finito: ora è %@" : "Il germoglio è cresciuto: ora è %@", name), focus: id, rare: s.rare)
             }
 
         case .rearrange(let i):
@@ -945,7 +948,8 @@ private struct State {
                              tile: k, born: t, big: true, emits: Conds(), day: day(at: t), source: s.id)
             el.mature = false
             add(el)
-            note(t, rare ? Lf("Da un seme caduto spunta qualcosa di raro: diventerà %@.", sp.displayName(rare: true))
+            note(t, rare ? Lf(sp.builds ? "È nato un cantiere speciale: diventerà %@." : "Da un seme caduto spunta qualcosa di raro: diventerà %@.", sp.displayName(rare: true))
+                         : sp.builds ? Lf("Il villaggio si allarga: è nato un cantiere. Diventerà %@.", sp.withArticle)
                          : Lf("È caduto un seme: è spuntato un germoglio di %@.", sp.name),
                  focus: id, rare: rare)
             push(t.addingTimeInterval(Sim.saplingDays * 86400), .mature(id))

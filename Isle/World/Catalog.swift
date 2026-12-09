@@ -97,11 +97,14 @@ struct Species: Identifiable {
     var rareName: String? { rareNameIT.map { L($0) } }
     var blurb: String { L(blurbIT) }
 
-    var canSeed: Bool { kind == .tree }
+    /// Un edificio che si allarga da solo: accanto nasce un cantiere, che diventa un altro edificio uguale.
+    var builds = false
+
+    var canSeed: Bool { kind == .tree || builds }
     func displayName(rare: Bool) -> String { rare ? (rareName ?? name) : name }
 
     init(id: String, name: String, rareName: String?, kind: PlantKind, rarity: Rarity, phase: Int,
-         unlock: Unlock, emits: Conds, slots: Int, blurb: String, rareChance: Double = 0.1) {
+         unlock: Unlock, emits: Conds, slots: Int, blurb: String, rareChance: Double = 0.1, builds: Bool = false) {
         self.id = id
         self.nameIT = name
         self.rareNameIT = rareName
@@ -113,6 +116,7 @@ struct Species: Identifiable {
         self.slots = slots
         self.blurbIT = blurb
         self.rareChance = rareChance
+        self.builds = builds
     }
 }
 
@@ -164,7 +168,7 @@ let forestSpecies: [Species] = [
             unlock: .day(40), emits: Conds(water: 5, shelter: 1, magic: 1), slots: 13,
             blurb: "Il suono dell'acqua che non smette mai."),
     Species(id: "bridge", name: "Ponte di pietra", rareName: nil, kind: .prop, rarity: .rare, phase: 3,
-            unlock: .challenge(day: 14, text: "Uno stagno con 5 rane", test: { $0.count("pond") >= 1 && $0.animals("frog") >= 5 }),
+            unlock: .challenge(day: 14, text: "3 rane: pianta 3 stagni", test: { $0.animals("frog") >= 3 }),
             emits: Conds(water: 1, shelter: 1), slots: 8,
             blurb: "Un piccolo ponte che non porta da nessuna parte. È bellissimo lo stesso."),
     // Foresta incantata
@@ -203,7 +207,8 @@ struct Evolution {
     var feminine: Bool { ["Quercia", "Betulla", "Sorgente", "Pergola", "Cascata", "Felce", "Cicadea", "Palude", "Magnolia", "Araucaria",
                                      "Sequoia", "Grotta", "Laguna", "Fontana", "Pozza", "Acacia", "Prateria", "Palma", "Rupe",
                                      "Aloe", "Marula", "Tundra", "Scogliera", "Banchisa",
-                                     "Azalea", "Ortensie", "Carote", "Balla", "Vigna", "Zucche"].contains { nameIT.hasPrefix($0) } }
+                                     "Azalea", "Ortensie", "Carote", "Balla", "Vigna", "Zucche",
+                                     "Capanna", "Legnaia", "Casa", "Locanda"].contains { nameIT.hasPrefix($0) } }
 
     init(name: String, blurb: String, animal: String) {
         self.nameIT = name

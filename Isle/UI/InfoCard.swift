@@ -98,6 +98,10 @@ struct InfoCard: View {
         case .plant: return Lf("Piantato da te il giorno %d", e.day)
         case .sapling:
             let left = controller.world.daysToMature(e)
+            if e.isBuilding {
+                if left > 0 { return left == 1 ? L("Cantiere · finito domani") : Lf("Cantiere · finito tra %d giorni", left) }
+                return L("Costruito da solo dal villaggio")
+            }
             if left > 0 { return left == 1 ? L("Nato da un seme caduto · diventa albero domani") : Lf("Nato da un seme caduto · diventa albero tra %d giorni", left) }
             return L("Nato da solo da un seme caduto")
         case .flora: return Lf("Spuntato da solo il giorno %d", e.day)

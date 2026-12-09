@@ -115,7 +115,7 @@ final class ElementNode: SKNode {
         let stage = craterStageNow()
         if isSprout {
             usesSprout = true
-            let t = Textures.sproutTex
+            let t = el.isBuilding ? Textures.siteTex : Textures.sproutTex
             sprite.texture = t.texture
             sprite.size = t.size
             sprite.anchorPoint = t.anchor
@@ -141,7 +141,8 @@ final class ElementNode: SKNode {
 
     /// Il primo giorno e mezzo un germoglio è solo un ciuffo di foglie sulla terra smossa.
     private var isSprout: Bool {
-        if case .sapling = el.kind { return age < 1.5 * 86400 }
+        // Un cantiere resta cantiere finché l'edificio non è finito.
+        if case .sapling = el.kind { return age < (el.isBuilding ? Sim.saplingDays : 1.5) * 86400 }
         return false
     }
 
@@ -173,6 +174,15 @@ final class ElementNode: SKNode {
             case "moonpond": lightColor = UIColor(hex: 0xEAF2FF); lightSize = 100; lightY = 4
             case "starapple": lightColor = el.rare ? UIColor(hex: 0xD8B0FF) : UIColor(hex: 0xFFE7A0); lightSize = 140; lightY = 55
             case "wishfountain": lightColor = UIColor(hex: 0x9FF2FF); lightSize = 80; lightY = 10
+            // Villaggio: tante finestre vicine, quindi luci piccole e tenui o di notte diventa tutto bianco.
+            case "campfire": lightColor = el.rare ? UIColor(hex: 0x4A9AC8) : UIColor(hex: 0xC87A2A); lightSize = 64; lightY = 10
+            case "woodhouse", "bakery": lightColor = UIColor(hex: 0x9A7440); lightSize = 40; lightY = 14
+            case "stonehouse", "inn": lightColor = UIColor(hex: 0x9A7440); lightSize = 48; lightY = 22
+            case "forge": lightColor = UIColor(hex: 0xB85A22); lightSize = 44; lightY = 8
+            case "stage": lightColor = UIColor(hex: 0xA8843E); lightSize = 76; lightY = 38
+            case "clocktower": lightColor = UIColor(hex: 0xA89A6A); lightSize = 36; lightY = 62
+            case "castle": lightColor = UIColor(hex: 0x9A7440); lightSize = 70; lightY = 44
+            case "lighthouse": lightColor = UIColor(hex: 0xD8C880); lightSize = 110; lightY = 94
             default: break
             }
             if ["cherry", "goldcherry", "wisteria"].contains(s), case .plant = el.kind {
@@ -189,6 +199,7 @@ final class ElementNode: SKNode {
                 if lightColor == nil, let l = evolvedLight(s) { lightColor = l.0; lightSize = l.1; lightY = l.2 }
             }
         case .flora(let f):
+            if f == "streetlamp" { lightColor = UIColor(hex: 0xB89A50); lightSize = 34; lightY = 29 }
             if f == "wildglow" { lightColor = UIColor(hex: 0x8AF0FF); lightSize = 40; lightY = 6 }
             if f == "tenacity" { lightColor = UIColor(hex: 0xFFC48A); lightSize = 50; lightY = 10; addSparkles() }
             if f == "fourleaf" { addSparkles() }
@@ -225,6 +236,7 @@ final class ElementNode: SKNode {
         case "redbridge": return (UIColor(hex: 0xFFC46A), 100, 16)
         case "pumpkins": return (UIColor(hex: 0xFF9A3A), 80, 8)
         case "windmill": return (UIColor(hex: 0xFFD08A), 70, 22)
+        case "hut": return (UIColor(hex: 0x9A7440), 34, 12)
         default: return nil
         }
     }
@@ -404,6 +416,7 @@ final class ElementNode: SKNode {
             }
             return CGFloat(0.85 + 0.15 * smoothstep(0, 6 * 3600, a))
         case .sapling:
+            if el.isBuilding { return isSprout ? 1 : CGFloat(0.85 + 0.15 * smoothstep(Sim.saplingDays * 86400, (Sim.saplingDays + 0.5) * 86400, a)) }
             if isSprout { return CGFloat(1.0 + 0.25 * smoothstep(0, 1.5 * 86400, a)) }
             let grow = Sim.saplingDays * 86400
             return CGFloat(0.34 + 0.5 * smoothstep(1.5 * 86400, grow, a) + 0.16 * smoothstep(grow, 12 * 86400, a))

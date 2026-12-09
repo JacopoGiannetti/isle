@@ -191,6 +191,7 @@ enum Art {
         case "source-arc": return sourcePond(.arctic)
         case "source-zen": return sourcePond(.zen)
         case "source-farm": return sourcePond(.farm)
+        case "source-village": return sourcePond(.village)
         case "willow": return willow(rare)
         case "wisteria": return wisteria(rare)
         case "bluefir": return fir(rare ? 0xB3C6D3 : 0x4F86A8, snow: false, tall: true)
@@ -454,6 +455,7 @@ enum Art {
         case .arctic: (stones, cap, lights) = ([0x8AA2C0, 0x9AB2CE, 0x7A92B2], 0xF6FAFD, 0xCFF2FF)
         case .zen: (stones, cap, lights) = ([0x84848E, 0x96969E, 0x6E6E7A], 0x7FAE5E, 0xFFD89A)
         case .farm: (stones, cap, lights) = ([0xB49A7E, 0xC4AA8C, 0x9C8268], 0x8CC25A, 0xFFE7A0)
+        case .village: (stones, cap, lights) = ([0xB4AEA4, 0xC8C2B6, 0x9A948C], 0x9AC062, 0xFFE7A0)
         }
         return Paint.image(56, 34, base: 17) { g in
             let cx: CGFloat = 28, cy: CGFloat = 17
@@ -1110,6 +1112,16 @@ enum Art {
                     Paint.stroke(g, p, UIColor(hex: 0x6E9A3E), 1)
                     if k == 1 { Paint.fill(g, Paint.ellipse(x, cy + dy - 6, 0.9, 2.2), UIColor(hex: 0x6A4A30)) }
                 }
+            }
+        case .village:
+            // Il laghetto del paese, col bordo di ciottoli.
+            Paint.fill(g, Paint.ellipse(cx, cy + 1, 34, 17), UIColor(hex: 0x9AC062))
+            let water = Paint.ellipse(cx, cy + 1.5, 28, 13)
+            Paint.linear(g, water, [UIColor(hex: 0x4E92A8), UIColor(hex: 0x96D2D8)], CGPoint(x: cx, y: cy - 11), CGPoint(x: cx, y: cy + 14))
+            Paint.fill(g, Paint.ellipse(cx - 8, cy - 2, 8, 1.6), UIColor.white.alpha(0.35))
+            for i in 0..<16 {
+                let a = CGFloat(i) / 16 * 6.283 + r.range(-0.1, 0.1)
+                stone(g, cx + cos(a) * 29, cy + 2 + sin(a) * 14, r.range(2.4, 3.4), UIColor(hex: [0xC8C2B6, 0xB4AEA4, 0xD8D2C6][i % 3]))
             }
         case .forest:
             break
