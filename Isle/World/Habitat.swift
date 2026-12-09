@@ -223,6 +223,9 @@ extension AnimalSpecies {
 }
 
 private let builtWords: [String: String] = [
+    "È spuntato qualcosa di raro: %@.": "È comparso qualcosa di raro: %@.",
+    "Spuntato da solo il giorno %d": "Comparso da solo il giorno %d",
+    "Le piante che cercava non bastavano più": "Gli edifici che cercava non bastavano più",
     "Semi e animali": "Semi e abitanti",
     "Scegli tu cosa piantare. Ogni pianta attira animali diversi: la quercia porta scoiattoli, i fiori portano conigli. Più l'isola cresce, più animali ci stanno.": "Scegli tu cosa costruire. Ogni edificio attira abitanti diversi: chi ci vive, chi ci lavora e qualche animale curioso. Più l'isola cresce, più abitanti ci stanno.",
     "Ogni tanto un seme sboccia in una variante rara. È l'unico modo per attirare gli animali rari: chissà chi arriverà.": "Ogni tanto un seme diventa una variante rara. È l'unico modo per attirare gli abitanti rari: chissà chi arriverà.",
@@ -291,7 +294,7 @@ let feminineSpecies: Set<String> = ["oak", "birch", "spring", "waterfall", "lant
                                     "floe", "cliff",
                                     "azalea", "stonelantern", "bamboofountain", "teahouse", "pagoda",
                                     "haybale", "barn", "vineyard", "carousel", "wishfountain", "hydrangea", "carrots", "pumpkins",
-                                    "hut", "woodshed", "woodhouse", "bakery", "squareoak", "stonehouse", "forge", "inn",
+                                    "hut", "woodshed", "woodhouse", "squareoak", "stonehouse", "forge", "inn",
                                     "squarefountain", "clocktower",
                                     "elftent", "giftpile", "gingerhouse", "reindeerstable", "letterbox", "toyworkshop", "icerink",
                                     "chestnutstall", "sleighshed", "icecarousel", "santahouse", "polarstar"]

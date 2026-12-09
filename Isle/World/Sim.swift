@@ -973,7 +973,7 @@ private struct State {
         add(Element(id: id, kind: .flora(f.id), rare: f.rarity >= .rare,
                     x: Double(k.x) + r.range(-0.4, 0.4), y: Double(k.y) + r.range(-0.4, 0.4),
                     tile: k, born: t, big: false, emits: f.emits, day: day(at: t), source: source))
-        if f.rarity >= .rare { note(t, Lf("È spuntato qualcosa di raro: %@.", f.name), focus: id, rare: true) }
+        if f.rarity >= .rare { note(t, Lf(h.land.word("È spuntato qualcosa di raro: %@."), f.name), focus: id, rare: true) }
         return true
     }
 
@@ -1022,7 +1022,7 @@ private struct State {
             }
             guard let last = adults.last(where: { $0.id != welcomeID && $0.arrived <= t }) else { continue }
             let tight = sp.capacity(st) <= space
-            leave(last.id, at: t, why: L(tight ? "Le piante che cercava non bastavano più" : "L'isola era ancora troppo piccola per tutti"))
+            leave(last.id, at: t, why: L(tight ? h.land.word("Le piante che cercava non bastavano più") : "L'isola era ancora troppo piccola per tutti"))
             if sp.named { note(t, Lf(sp.feminine ? "dep.f" : "dep.m", L(last.name)), focus: nil, kind: .departure) }
         }
         st = stats(at: t)

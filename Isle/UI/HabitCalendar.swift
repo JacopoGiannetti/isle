@@ -582,9 +582,11 @@ private extension Log {
     }
 
     /// La serie in corso: il periodo di oggi, se è ancora aperto, non la interrompe.
+    /// Un «no» o uno sgarro di oggi invece la chiude subito, come nel resto dell'app.
     var streak: Int {
         var p = periods
-        if p.last == false { p.removeLast() }
+        let open = habit.rhythm.isWeekly || [.none, .partial].contains(mark(Clock.today))
+        if p.last == false, open { p.removeLast() }
         return p.reversed().prefix { $0 }.count
     }
 
@@ -616,8 +618,8 @@ private extension Log {
             Trophy(id: "month", title: L("Mese perfetto"), detail: L("Un mese senza saltare"), icon: "checkmark.seal.fill", color: Theme.green,
                    done: perfectMonth),
             Trophy(id: "s30", title: L("Trenta di fila"), detail: row(30), icon: "crown.fill", color: Theme.gold, done: top >= 30),
-            Trophy(id: "t50", title: L("Cinquanta"), detail: Lf("%d giorni riusciti", 50), icon: "star.fill", color: Theme.violet, done: total >= 50),
-            Trophy(id: "t100", title: L("Cento"), detail: Lf("%d giorni riusciti", 100), icon: "star.circle.fill", color: Theme.gold, done: total >= 100),
+            Trophy(id: "t50", title: L("Cinquanta"), detail: Lf(weekly ? "%d volte riuscite" : "%d giorni riusciti", 50), icon: "star.fill", color: Theme.violet, done: total >= 50),
+            Trophy(id: "t100", title: L("Cento"), detail: Lf(weekly ? "%d volte riuscite" : "%d giorni riusciti", 100), icon: "star.circle.fill", color: Theme.gold, done: total >= 100),
         ]
     }
 }

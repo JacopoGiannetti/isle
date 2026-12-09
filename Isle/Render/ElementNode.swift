@@ -222,6 +222,8 @@ final class ElementNode: SKNode {
             }
             if el.rare { addSparkles() }
         }
+        // Un cantiere non ha ancora le finestre accese.
+        if el.isBuilding, isSprout { lightColor = nil }
         if let lightColor { light = makeLight(lightColor, lightSize, lightY, &r) }
     }
 

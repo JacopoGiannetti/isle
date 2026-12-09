@@ -474,7 +474,7 @@ enum AnimalArt {
     // MARK: Uccelli
 
     static func isOwl(_ id: String) -> Bool { ["owl", "snowowl", "starowl", "lightowl", "eagleowl", "scopsowl", "africaneagleowl",
-                                                       "borealowl", "crystalowl", "uralowl", "littleowl", "barnowl"].contains(id) }
+                                                       "borealowl", "crystalowl", "uralowl", "littleowl", "barnowl", "tawnyowl", "postowl", "snowowlet"].contains(id) }
 
     private enum Beak { case short, long, dagger, curved, crossed, thick }
     private enum BirdTail { case wedge, long, cocked, stub, forked }

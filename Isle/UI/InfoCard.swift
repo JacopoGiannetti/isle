@@ -104,7 +104,7 @@ struct InfoCard: View {
             }
             if left > 0 { return left == 1 ? L("Nato da un seme caduto · diventa albero domani") : Lf("Nato da un seme caduto · diventa albero tra %d giorni", left) }
             return L("Nato da solo da un seme caduto")
-        case .flora: return Lf("Spuntato da solo il giorno %d", e.day)
+        case .flora: return Lf(controller.world.habitat.word("Spuntato da solo il giorno %d"), e.day)
         case .crater: return e.rare ? L("Qui era caduto un meteorite") : Lf("Caduto il giorno %d", e.day)
         }
     }
