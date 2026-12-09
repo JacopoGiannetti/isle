@@ -504,22 +504,20 @@ struct Splash: View {
         ZStack {
             if !opened { Color("LaunchBackground").ignoresSafeArea() }
             if !reduceMotion { CloudLayer(pass: pass).ignoresSafeArea() }
-            HStack(spacing: 10) {
-                IsleMark(size: 64)
-                    .offset(y: logoIn && !leaving ? -3 : 3)
-                    .animation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true), value: logoIn)
-                Text("Isle")
-                    .font(.system(size: 60, weight: .heavy, design: .rounded))
-                    .foregroundStyle(Color(hex: 0x2B4A63))
-            }
-            .scaleEffect(leaving ? 1.3 : logoIn ? 1 : 0.6)
-            .opacity(logoIn && !leaving ? 1 : 0)
-            .offset(y: -60)
+            // Stesso logo, stessa misura e stesso punto della schermata di avvio di iOS (`launch-logo`):
+            // quando l'app prende il posto di quella schermata il logo non si sposta, comincia solo a muoversi.
+            SplashLogo()
+                .offset(y: logoIn && !leaving ? -4 : 0)
+                .animation(leaving ? nil : .easeInOut(duration: 1.1).repeatForever(autoreverses: true), value: logoIn)
+                .scaleEffect(leaving ? 1.3 : 1)
+                .opacity(leaving ? 0 : 1)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea()
         }
         .allowsHitTesting(!opened)
         .onAppear {
             began = .now
-            withAnimation(.spring(duration: 0.55, bounce: 0.45)) { logoIn = true }
+            logoIn = true
         }
         .task(id: ready) {
             guard ready else { return }
@@ -536,6 +534,19 @@ struct Splash: View {
                 try? await Task.sleep(for: .seconds(CloudPass.throughTime))
             }
             onDone()
+        }
+    }
+}
+
+/// Il logo dell'apertura. Da qui si ricava anche l'immagine `launch-logo` (`-open ad -adCut logo`):
+/// se cambia, va rigenerata, o tra schermata di avvio e animazione si vede uno scatto.
+struct SplashLogo: View {
+    var body: some View {
+        HStack(spacing: 10) {
+            IsleMark(size: 64)
+            Text(verbatim: "Isle")
+                .font(.system(size: 60, weight: .heavy, design: .rounded))
+                .foregroundStyle(Color(hex: 0x2B4A63))
         }
     }
 }

@@ -49,6 +49,15 @@ struct AdArt: View {
                 await AdRender().runStills { status = $0 }
             } else if cut == "preview" {
                 await AdRender().runPreview { status = $0 }
+            } else if cut == "logo" {
+                // Il logo della schermata di avvio di iOS: lo stesso, identico, dell'apertura animata (`Splash`).
+                let r = ImageRenderer(content: SplashLogo())
+                r.scale = 3
+                r.isOpaque = false
+                let dir = URL.documentsDirectory.appending(path: "ad-logo")
+                try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                try? r.uiImage?.pngData()?.write(to: dir.appending(path: "launch-logo@3x.png"))
+                status = "Fatto\n\(dir.path)"
             } else if cut == "wnstill" {
                 await AdRender().runWhatsNewStills { status = $0 }
             } else if cut == "event" {
@@ -762,7 +771,7 @@ private final class AdRender {
         // Dopo `o` secondi di nuvole partono i tempi della chiusura (OutroCut), poi tempesta, mondi e logo.
         // Prima, come nell'onboarding: le nuvole si aprono su un'isola già piena, di giorno, con l'arcobaleno.
         // Dopo `H` secondi un altro passaggio di nuvole porta all'isola vuota, e da lì partono i tempi della chiusura.
-        let H = 3.6
+        let H = 4.8
         let o = H
         let A = o + OutroCut.animalsEnd, S = A + 3.2, Wd = S + 4.0, total = Wd + 2.8
         let heroShow = Showcase.rainbow
@@ -841,6 +850,7 @@ private final class AdRender {
                 let img = render(&hero!)
                 frame = AnyView(compose(hero!.scene, img, t: t, zoom: 1.36 + 0.1 * (t / H), focus: CGPoint(x: 0.5, y: 0.5)) {
                     ZStack {
+                        heroText(heroShow, t: t)
                         if t < 2.4 { previewClouds(t: t) }
                         if t > H - 0.75 { cloudCover(t - (H - 0.75)) }
                     }
@@ -972,6 +982,73 @@ private final class AdRender {
         }
         report("Fatto: \(count) fotogrammi\n\(dir.path)")
         print("AD FRAMES \(count) -> \(dir.path)")
+    }
+
+    /// Le scritte della prima scena, come nella prima schermata dell'onboarding e nella prima immagine dell'App Store:
+    /// titolo con la tessera del cielo, frase, etichetta dell'evento e, in basso, il logo. Entrano una dopo l'altra
+    /// appena le nuvole si sono aperte.
+    private func heroText(_ show: Showcase, t: Double) -> some View {
+        func pop(_ from: Double) -> Double { ease((t - from) / 0.45) }
+        let colors = IntroView.colors(show.sky)
+        let tile = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        return ZStack {
+            LinearGradient(stops: [.init(color: Color(hex: 0x123E5C, opacity: 0.38), location: 0), .init(color: .clear, location: 0.36),
+                                   .init(color: .clear, location: 0.7), .init(color: Color(hex: 0x123E5C, opacity: 0.34), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+                .opacity(pop(0.9))
+            VStack(spacing: 0) {
+                VStack(spacing: 2) {
+                    Text(L("Fai crescere"))
+                    HStack(spacing: 10) {
+                        Text(L("la tua"))
+                        tile.fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .overlay(tile.stroke(.white.opacity(0.65), lineWidth: 1.5))
+                            .overlay {
+                                Image(systemName: show.sky.icon)
+                                    .font(.system(size: 21, weight: .bold))
+                                    .foregroundStyle(.white)
+                            }
+                            .frame(width: 58, height: 44)
+                            .rotationEffect(.degrees(-6))
+                            .shadow(color: colors[1].opacity(0.5), radius: 10, y: 4)
+                            .scaleEffect(0.3 + 0.7 * pop(1.35))
+                        Text(L("isola."))
+                    }
+                }
+                .font(.cozy(38, .bold))
+                .foregroundStyle(.white)
+                .shadow(color: Color(hex: 0x10202A, opacity: 0.35), radius: 12, y: 3)
+                .opacity(pop(1.1))
+                .offset(y: 18 * (1 - pop(1.1)))
+                Text(L("Un'abitudine al giorno,\nun mondo che cresce."))
+                    .font(.cozy(17, .semibold))
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.white)
+                    .shadow(color: Color(hex: 0x10202A, opacity: 0.35), radius: 8, y: 2)
+                    .padding(.top, 12)
+                    .opacity(pop(1.3))
+                HStack(spacing: 6) {
+                    Image(systemName: show.sky.icon).font(.system(size: 12, weight: .bold))
+                    Text(L(show.title)).font(.cozy(13, .bold))
+                    if let tier = show.tier { TierTag(tier: tier).padding(.leading, 2) }
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Capsule().fill(Color(hex: 0x10202A, opacity: 0.22)))
+                .overlay(Capsule().stroke(.white.opacity(0.4), lineWidth: 1))
+                .padding(.top, 16)
+                .opacity(pop(1.5))
+                .scaleEffect(0.9 + 0.1 * pop(1.5))
+                Spacer()
+                IsleLogo(floating: false)
+                    .scaleEffect(0.82 + 0.18 * pop(1.0))
+                    .opacity(pop(1.0))
+                    .padding(.bottom, 58)
+            }
+            .padding(.top, 78)
+        }
+        .frame(width: size.width, height: size.height)
     }
 
     /// Un passaggio di nuvole tra due scene: prima coprono (`cloudCover`), poi ci si vola dentro (`cloudThrough`).
