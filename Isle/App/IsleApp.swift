@@ -297,9 +297,15 @@ struct RootView: View {
     @State private var touring = false
     /// Le novità dell'aggiornamento, per chi aveva già Isle: una volta sola.
     @State private var whatsNew = false
+    /// L'apertura con il logo tra le nuvole, a ogni avvio (non negli strumenti di sviluppo).
+    @State private var splash = Launch.open == nil
 
     var body: some View {
         ZStack {
+            if splash && (store.restoring || store.seenIntro) {
+                Splash(ready: !store.restoring) { splash = false }
+                    .zIndex(5)
+            }
             if store.restoring {
                 Color("LaunchBackground").ignoresSafeArea()
             } else if !store.seenIntro {
@@ -365,6 +371,10 @@ struct RootView: View {
             #endif
         }
         .premiumLock()
+        // Da Impostazioni, solo in Xcode e TestFlight.
+        .onReceive(NotificationCenter.default.publisher(for: WhatsNewGate.replay)) { _ in
+            withAnimation(.easeInOut(duration: 0.4)) { whatsNew = true }
+        }
         // Quando le isole sono caricate: novità per chi c'era già, niente per chi ha appena installato.
         .task(id: store.restoring) {
             guard !store.restoring else { return }
@@ -474,4 +484,58 @@ struct RootView: View {
 
 struct IDBox: Identifiable {
     let id: String
+}
+
+
+/// L'apertura dell'app: il logo sul cielo, le nuvole che arrivano e poi si aprono su Isle.
+/// Parte dal colore della schermata di avvio, così non c'è stacco; aspetta che le isole siano caricate.
+struct Splash: View {
+    let ready: Bool
+    let onDone: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pass = CloudPass(cover: .now, first: false)
+    @State private var began = Date()
+    @State private var logoIn = false
+    @State private var leaving = false
+    @State private var opened = false
+
+    var body: some View {
+        ZStack {
+            if !opened { Color("LaunchBackground").ignoresSafeArea() }
+            if !reduceMotion { CloudLayer(pass: pass).ignoresSafeArea() }
+            HStack(spacing: 10) {
+                IsleMark(size: 64)
+                    .offset(y: logoIn && !leaving ? -3 : 3)
+                    .animation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true), value: logoIn)
+                Text("Isle")
+                    .font(.system(size: 60, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Color(hex: 0x2B4A63))
+            }
+            .scaleEffect(leaving ? 1.3 : logoIn ? 1 : 0.6)
+            .opacity(logoIn && !leaving ? 1 : 0)
+            .offset(y: -60)
+        }
+        .allowsHitTesting(!opened)
+        .onAppear {
+            began = .now
+            withAnimation(.spring(duration: 0.55, bounce: 0.45)) { logoIn = true }
+        }
+        .task(id: ready) {
+            guard ready else { return }
+            // Il logo resta almeno un attimo anche se le isole sono già pronte.
+            let wait = 1.15 - Date().timeIntervalSince(began)
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            if reduceMotion {
+                withAnimation(.easeOut(duration: 0.4)) { leaving = true; opened = true }
+                try? await Task.sleep(for: .seconds(0.4))
+            } else {
+                pass.through = .now
+                opened = true
+                withAnimation(.easeIn(duration: 0.45)) { leaving = true }
+                try? await Task.sleep(for: .seconds(CloudPass.throughTime))
+            }
+            onDone()
+        }
+    }
 }

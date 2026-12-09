@@ -1125,8 +1125,8 @@ private final class AdRender {
                         }
                     }
                     let fr = ImageRenderer(content: fv.frame(width: sz.width, height: sz.height).clipped())
-                    fr.scale = 2
-                    if let jpg = fr.uiImage?.jpegData(compressionQuality: 0.92) {
+                    fr.scale = 3
+                    if let jpg = fr.uiImage?.jpegData(compressionQuality: 0.97) {
                         try? jpg.write(to: clip.appending(path: String(format: "f%05d.jpg", f)))
                     }
                 }

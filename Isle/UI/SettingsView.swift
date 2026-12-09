@@ -180,6 +180,15 @@ struct SettingsView: View {
                         } label: {
                             row("Rifai l'onboarding", "arrow.counterclockwise")
                         }
+                        Button {
+                            dismiss()
+                            Task {
+                                try? await Task.sleep(for: .milliseconds(350))
+                                NotificationCenter.default.post(name: WhatsNewGate.replay, object: nil)
+                            }
+                        } label: {
+                            row("Rivedi le novità", "sparkles")
+                        }
                     } header: {
                         footer("Test")
                     } footer: {

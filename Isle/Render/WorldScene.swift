@@ -680,8 +680,14 @@ final class WorldScene: SKScene, UIGestureRecognizerDelegate {
     /// e i fiocchi vivono finché non arrivano in fondo, così la vista è coperta fino agli angoli.
     private func spread(_ e: SKEmitterNode) {
         guard world.habitat.snowy else {
-            e.position = CGPoint(x: 0, y: size.height / 2 + 20)
-            e.particlePositionRange = CGVector(dx: size.width * 1.4, dy: 0)
+            // La pioggia storta dal vento arriva in fondo spostata di lato: il getto parte sopravvento
+            // di quanto si sposta e si allarga di altrettanto, così non resta mezzo schermo asciutto.
+            let lean = -.pi / 2 - e.emissionAngle
+            let drift = (size.height + 60) * tan(lean)
+            let slowest = max(60, (e.particleSpeed - e.particleSpeedRange / 2) * cos(lean))
+            e.particleLifetime = max(1.6, (size.height + 60) / slowest)
+            e.position = CGPoint(x: drift / 2, y: size.height / 2 + 20)
+            e.particlePositionRange = CGVector(dx: size.width * 1.4 + abs(drift), dy: 0)
             return
         }
         let tilt = -.pi / 2 - e.emissionAngle
@@ -702,11 +708,13 @@ final class WorldScene: SKScene, UIGestureRecognizerDelegate {
             if let alpha { e.particleAlpha = min(1, alpha + 0.4) }
             spread(e)
         } else {
-            e.particleBirthRate = rate
             e.particleSpeed = speed
             e.emissionAngle = -.pi / 2 - lean
             e.particleRotation = -lean
             if let alpha { e.particleAlpha = alpha }
+            spread(e)
+            // Il getto è più largo dello schermo: più gocce, per tenere la stessa fittezza.
+            e.particleBirthRate = rate * e.particlePositionRange.dx / max(1, size.width * 1.4)
         }
     }
 

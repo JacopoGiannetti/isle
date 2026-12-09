@@ -7,11 +7,10 @@ import SwiftUI
 enum WhatsNewGate {
     /// La versione che questa schermata racconta (le prime due cifre): si cambia a ogni aggiornamento grosso,
     /// insieme ai testi qui sotto. Le correzioni (1.2.1) non la fanno ricomparire.
+    /// Solo in Xcode e TestFlight: Impostazioni chiede di rimostrarla.
+    static let replay = Notification.Name("whatsNewReplay")
     static let release = "1.2"
     private static let seenKey = "whatsNewSeen"
-    private static let askedKey = "reviewScreenAskedAt"
-    /// Chi ha già visto la richiesta di recensione non la rivede per quattro mesi.
-    private static let cooldown: TimeInterval = 120 * 86400
 
     private static var appRelease: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
@@ -29,12 +28,6 @@ enum WhatsNewGate {
 
     static func markSeen() { UserDefaults.standard.set(release, forKey: seenKey) }
 
-    static var canAskReview: Bool {
-        let at = UserDefaults.standard.double(forKey: askedKey)
-        return at == 0 || Date().timeIntervalSince1970 - at > cooldown
-    }
-
-    static func markAsked() { UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: askedKey) }
 }
 
 /// Le novità dell'aggiornamento, una schermata per mondo nuovo, poi la richiesta di recensione:
@@ -54,41 +47,50 @@ struct WhatsNewView: View {
 
     var body: some View {
         ZStack {
-            backdrop
-            LinearGradient(stops: [.init(color: .black.opacity(0.34), location: 0), .init(color: .clear, location: 0.24),
-                                   .init(color: .clear, location: 0.6), .init(color: .black.opacity(0.45), location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
             if reviewing {
-                Color(hex: 0x14102A).opacity(0.72).ignoresSafeArea().transition(.opacity)
                 review.transition(.opacity.combined(with: .offset(y: 16)))
             } else {
                 news.transition(.opacity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Lo sfondo sta dietro e non decide le misure: l'immagine a tutto schermo è più grande dello schermo,
+        // e nello stesso ZStack spingeva titolo e pulsante fuori dai bordi.
+        .background {
+            ZStack {
+                backdrop
+                LinearGradient(stops: [.init(color: .black.opacity(0.34), location: 0), .init(color: .clear, location: 0.24),
+                                       .init(color: .clear, location: 0.6), .init(color: .black.opacity(0.45), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                if reviewing { Color(hex: 0x14102A).opacity(0.72).transition(.opacity) }
+            }
+            .ignoresSafeArea()
+        }
         .statusBarHidden()
-        .onAppear { _ = Analytics.log("whats_new_shown", ["release": WhatsNewGate.release]) }
+        .onAppear {
+            _ = Analytics.log("whats_new_shown", ["release": WhatsNewGate.release])
+            // Ogni mondo nuovo con la sua musica; sulla recensione e alla chiusura torna quella di prima.
+            Music.shared.preview(land)
+        }
+        .onChange(of: page) { _, p in if p < lands.count { Music.shared.preview(lands[p]) } }
+        .onDisappear { Music.shared.preview(nil) }
     }
 
     /// Ogni mondo ha un'immagine fissa, che compare subito, e sopra lo stesso sfondo in movimento:
     /// il video parte dal fotogramma dell'immagine, quindi l'isola prende vita senza stacchi.
     private var backdrop: some View {
-        ZStack {
+        Color.black.overlay {
             ForEach(lands) { l in
                 if l == land {
                     let name = l == .santa ? "whatsnew-santa" : "whatsnew-village"
-                    ZStack {
-                        Image(name).resizable().scaledToFill()
-                        LoopVideo(name: name)
-                    }
-                    .transition(.opacity)
+                    Color.clear
+                        .overlay { Image(name).resizable().scaledToFill() }
+                        .overlay { LoopVideo(name: name) }
+                        .transition(.opacity)
                 }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
-        .ignoresSafeArea()
     }
 
     // MARK: novità
@@ -159,8 +161,10 @@ struct WhatsNewView: View {
             withAnimation(.easeInOut(duration: 0.5)) { page += 1 }
             return
         }
+        // La recensione si chiede ogni volta che compare questa schermata: quando compare lo si decide a mano,
+        // cambiando `WhatsNewGate.release`, quindi non serve nessun'altra attesa.
         WhatsNewGate.markSeen()
-        guard WhatsNewGate.canAskReview else { return onDone() }
+        Music.shared.preview(nil)
         withAnimation(.easeInOut(duration: 0.45)) { page = lands.count }
         _ = Analytics.log("review_screen_shown")
     }
@@ -219,7 +223,6 @@ struct WhatsNewView: View {
                 } else {
                     // Le stelle le mostra Apple, se vuole: dopo, chi ne ha voglia può scrivere due righe o chiudere.
                     _ = Analytics.log("review_screen_cta")
-                    WhatsNewGate.markAsked()
                     requestReview()
                     withAnimation(.easeInOut(duration: 0.3)) { asked = true }
                 }

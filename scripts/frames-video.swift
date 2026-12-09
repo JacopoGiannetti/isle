@@ -9,12 +9,16 @@ guard a.count >= 6 else { print("uso: frames-video <cartella> <out.mp4> <w> <h> 
 let dir = URL(fileURLWithPath: a[1]), out = URL(fileURLWithPath: a[2])
 let w = Int(a[3])!, h = Int(a[4])!, fps = Int32(a[5])!
 let bitrate = a.count > 6 ? Int(a[6])! : 24_000_000
+// CODEC=hevc nell'ambiente: stessa qualità con meno peso, per i video che finiscono dentro l'app.
+let hevc = ProcessInfo.processInfo.environment["CODEC"] == "hevc"
+var compression: [String: Any] = [AVVideoAverageBitRateKey: bitrate]
+if !hevc { compression[AVVideoProfileLevelKey] = AVVideoProfileLevelH264HighAutoLevel }
 let files = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil).filter { $0.pathExtension == "jpg" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
 try? FileManager.default.removeItem(at: out)
 let writer = try AVAssetWriter(outputURL: out, fileType: .mp4)
 let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
-    AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: w, AVVideoHeightKey: h,
-    AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: bitrate, AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel],
+    AVVideoCodecKey: hevc ? AVVideoCodecType.hevc : AVVideoCodecType.h264, AVVideoWidthKey: w, AVVideoHeightKey: h,
+    AVVideoCompressionPropertiesKey: compression,
     AVVideoColorPropertiesKey: [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2],
 ])
 input.expectsMediaDataInRealTime = false
