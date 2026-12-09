@@ -52,7 +52,7 @@ let savannaSpecies: [Species] = [
             unlock: .day(25), emits: Conds(shade: 4, food: 2), slots: 13,
             blurb: "La chioma piatta fa l'ombra più bella della savana."),
     Species(id: "lionrock", name: "Rupe del leone", rareName: nil, kind: .prop, rarity: .rare, phase: 3,
-            unlock: .challenge(day: 21, text: "Una pozza con 5 zebre", test: { $0.count("waterhole") >= 1 && $0.animals("zebra") >= 5 }),
+            unlock: .challenge(day: 21, text: "5 zebre: pianta 3 pozze", test: { $0.animals("zebra") >= 5 }),
             emits: Conds(shade: 1, shelter: 3, magic: 0.5), slots: 8,
             blurb: "Da lassù si vede tutta l'isola."),
     Species(id: "savriver", name: "Fiume", rareName: "Fiume di papiri", kind: .water, rarity: .rare, phase: 3,

@@ -13,6 +13,7 @@
 		7C1A0D5E2B9F4E61A3C8D504 /* Sounds in Resources */ = {isa = PBXBuildFile; fileRef = 7C1A0D5E2B9F4E61A3C8D503 /* Sounds */; };
 		83C19325E8992D048F5B555F /* Music.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94483C55C1E942DE94501C15 /* Music.swift */; };
 		7C1A0D5E2B9F4E61A3C8D502 /* Music in Resources */ = {isa = PBXBuildFile; fileRef = 7C1A0D5E2B9F4E61A3C8D501 /* Music */; };
+		7C1A0D5E2B9F4E61A3C8D5A6 /* Video in Resources */ = {isa = PBXBuildFile; fileRef = 7C1A0D5E2B9F4E61A3C8D5A5 /* Video */; };
 		6775C066C20DCA59FA4D073E /* LockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26463B2EB47333DF07FFA79B /* LockView.swift */; };
 		069251C3FDDD9C967FAF9276 /* PaywallArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FB736E5CFF4B9FAD913C5FF /* PaywallArt.swift */; };
 		A0AD0A1700000000000000B1 /* AdArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0AD0A1700000000000000F1 /* AdArt.swift */; };
@@ -44,6 +45,7 @@
 		7C1A0D5E2B9F4E61A3C8D201 /* Cloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C1A0D5E2B9F4E61A3C8D202 /* Cloud.swift */; };
 		71CBCD490F9F4726C351C287 /* Art.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AF3BAA75B57C3B670C4AE88 /* Art.swift */; };
 		7446A8394C8D8BE9DB7BD142 /* WorldPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A13E66A3DFC91F3CF3006280 /* WorldPicker.swift */; };
+		7446A8394C8D8BE9DB7BD1A7 /* WhatsNew.swift in Sources */ = {isa = PBXBuildFile; fileRef = A13E66A3DFC91F3CF30062A7 /* WhatsNew.swift */; };
 		7DA5BDCA9515D994163BD1C8 /* Habit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BDD41EA5F9DA940B545957B /* Habit.swift */; };
 		7F203A627527232620434E9B /* Lens.metal in Sources */ = {isa = PBXBuildFile; fileRef = 59318176BF648084E1240B68 /* Lens.metal */; };
 		81356672D7952DB69B3A3548 /* Lang.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C04DAC80679A6C7BD6105CD /* Lang.swift */; };
@@ -103,6 +105,7 @@
 		7C1A0D5E2B9F4E61A3C8D503 /* Sounds */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Sounds; sourceTree = "<group>"; };
 		94483C55C1E942DE94501C15 /* Music.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Music.swift; sourceTree = "<group>"; };
 		7C1A0D5E2B9F4E61A3C8D501 /* Music */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Music; sourceTree = "<group>"; };
+		7C1A0D5E2B9F4E61A3C8D5A5 /* Video */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Video; sourceTree = "<group>"; };
 		26463B2EB47333DF07FFA79B /* LockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockView.swift; sourceTree = "<group>"; };
 		0F83D35536D198B3F9839EB3 /* WorldView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorldView.swift; sourceTree = "<group>"; };
 		0F9D5B58DB0D04336F9CDA1A /* ArtSavanna.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtSavanna.swift; sourceTree = "<group>"; };
@@ -142,6 +145,7 @@
 		9BCCAD48C3985801AADC081C /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		9F4D8FD526F2BC3F1F5E1BA9 /* Sim.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sim.swift; sourceTree = "<group>"; };
 		A13E66A3DFC91F3CF3006280 /* WorldPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorldPicker.swift; sourceTree = "<group>"; };
+		A13E66A3DFC91F3CF30062A7 /* WhatsNew.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsNew.swift; sourceTree = "<group>"; };
 		A2B50A358B8A3C6124046D8F /* AnimalSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimalSheet.swift; sourceTree = "<group>"; };
 		A4D98456579A30193927EA34 /* PathView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PathView.swift; sourceTree = "<group>"; };
 		A77D8C904FF0109C6558B3DB /* ArtZen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtZen.swift; sourceTree = "<group>"; };
@@ -258,6 +262,7 @@
 			children = (
 				89FE50ED9A567DA4A7E0AEBF /* Assets.xcassets */,
 				7C1A0D5E2B9F4E61A3C8D501 /* Music */,
+				7C1A0D5E2B9F4E61A3C8D5A5 /* Video */,
 				7C1A0D5E2B9F4E61A3C8D503 /* Sounds */,
 			);
 			path = Resources;
@@ -297,6 +302,7 @@
 				7C1A0D5E2B9F4E61A3C8D31D /* Tour.swift */,
 				FC692A2C3631E00F84E1DDC8 /* WorldController.swift */,
 				A13E66A3DFC91F3CF3006280 /* WorldPicker.swift */,
+				A13E66A3DFC91F3CF30062A7 /* WhatsNew.swift */,
 				0F83D35536D198B3F9839EB3 /* WorldView.swift */,
 			);
 			path = UI;
@@ -449,6 +455,7 @@
 				AD391DEAE11F2BF4210AF659 /* PrivacyInfo.xcprivacy in Resources */,
 				7C1A0D5E2B9F4E61A3C8D217 /* InfoPlist.xcstrings in Resources */,
 				7C1A0D5E2B9F4E61A3C8D502 /* Music in Resources */,
+				7C1A0D5E2B9F4E61A3C8D5A6 /* Video in Resources */,
 				7C1A0D5E2B9F4E61A3C8D504 /* Sounds in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -533,6 +540,7 @@
 				E6D0F337A817FD4E6474FF81 /* Tutorial.swift in Sources */,
 				F0B22176CA9A36CEAF2AE6C2 /* WorldController.swift in Sources */,
 				7446A8394C8D8BE9DB7BD142 /* WorldPicker.swift in Sources */,
+				7446A8394C8D8BE9DB7BD1A7 /* WhatsNew.swift in Sources */,
 				9467E181A4A3A6C49881D6BF /* WorldScene.swift in Sources */,
 				3A867BFA3775D2AD9BF283C3 /* WorldView.swift in Sources */,
 			);
@@ -577,7 +585,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 7ZST47J92X;
@@ -594,7 +602,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -644,7 +652,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 7ZST47J92X;
@@ -667,7 +675,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.2;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -689,7 +697,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Isle/Supporting/Isle.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = Isle/Supporting/Info.plist;
 				INFOPLIST_KEY_UIUserInterfaceStyle = Light;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -709,7 +717,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Isle/Supporting/Isle.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 12;
+				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = Isle/Supporting/Info.plist;
 				INFOPLIST_KEY_UIUserInterfaceStyle = Light;
 				LD_RUNPATH_SEARCH_PATHS = (

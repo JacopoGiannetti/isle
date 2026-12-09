@@ -52,7 +52,7 @@ let zenSpecies: [Species] = [
             unlock: .day(25), emits: Conds(water: 1, shelter: 2.5), slots: 13,
             blurb: "Una gobba rossa sull'acqua. Dall'alto si vedono le carpe."),
     Species(id: "teahouse", name: "Casa del tè", rareName: nil, kind: .prop, rarity: .rare, phase: 3,
-            unlock: .challenge(day: 21, text: "Un laghetto con 3 carpe koi", test: { $0.count("koipond") >= 1 && $0.animals("koi") >= 3 }),
+            unlock: .challenge(day: 21, text: "3 carpe koi: pianta 2 laghetti", test: { $0.animals("koi") >= 3 }),
             emits: Conds(shelter: 4, magic: 0.5), slots: 8,
             blurb: "Piccola, di legno e carta. Il tè è sempre caldo."),
     Species(id: "zenstream", name: "Ruscello di sassi", rareName: "Ruscello di giada", kind: .water, rarity: .rare, phase: 3,

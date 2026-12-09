@@ -52,7 +52,7 @@ let farmSpecies: [Species] = [
             unlock: .day(25), emits: Conds(shelter: 3, magic: 0.5), slots: 13,
             blurb: "Gira piano e fa la farina per tutta l'isola."),
     Species(id: "barn", name: "Stalla", rareName: nil, kind: .prop, rarity: .rare, phase: 3,
-            unlock: .challenge(day: 21, text: "Uno stagno con 3 anatre", test: { $0.count("farmpond") >= 1 && $0.animals("whiteduck") >= 3 }),
+            unlock: .challenge(day: 21, text: "3 anatre: pianta 2 stagni", test: { $0.animals("whiteduck") >= 3 }),
             emits: Conds(shelter: 4, magic: 0.5), slots: 8,
             blurb: "Rossa, con il tetto spiovente e il fieno fino al soffitto."),
     Species(id: "watermill", name: "Mulino ad acqua", rareName: "Mulino ad acqua di pietra", kind: .water, rarity: .rare, phase: 3,

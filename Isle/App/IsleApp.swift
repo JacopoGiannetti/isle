@@ -295,6 +295,8 @@ struct RootView: View {
     @State private var quizzing = false
     /// Prima delle domande: come funziona Isle, in movimento.
     @State private var touring = false
+    /// Le novità dell'aggiornamento, per chi aveva già Isle: una volta sola.
+    @State private var whatsNew = false
 
     var body: some View {
         ZStack {
@@ -346,6 +348,11 @@ struct RootView: View {
                     .zIndex(1)
                 }
             }
+            if whatsNew {
+                WhatsNewView { withAnimation(.easeInOut(duration: 0.4)) { whatsNew = false } }
+                    .transition(.opacity)
+                    .zIndex(3)
+            }
             #if DEBUG
             if Launch.open == "art" { PaywallArt().zIndex(2) }
             // `-open ad`: i fotogrammi dell'ad per Meta in Documents/ad.
@@ -358,6 +365,18 @@ struct RootView: View {
             #endif
         }
         .premiumLock()
+        // Quando le isole sono caricate: novità per chi c'era già, niente per chi ha appena installato.
+        .task(id: store.restoring) {
+            guard !store.restoring else { return }
+            #if DEBUG
+            if Launch.open == "whatsnew" { whatsNew = true; return }
+            #endif
+            guard Launch.open == nil else { return }
+            if WhatsNewGate.shouldShow(hasIslands: !store.habits.isEmpty), store.seenIntro {
+                try? await Task.sleep(for: .seconds(0.8))
+                withAnimation(.easeInOut(duration: 0.4)) { whatsNew = true }
+            }
+        }
         .onChange(of: openWorld) { _, id in Usage.show(id != nil ? "island" : "home") }
         .onChange(of: creating) { _, open in Usage.show(open ? "new_island" : "home") }
         .fullScreenCover(item: Binding(get: { openWorld.map(IDBox.init) }, set: { openWorld = $0?.id })) { box in

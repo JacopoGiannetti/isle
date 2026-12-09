@@ -52,7 +52,7 @@ let arcticSpecies: [Species] = [
             unlock: .day(25), emits: Conds(food: 2, bloom: 3), slots: 13,
             blurb: "D'estate la neve si scioglie e tutto fiorisce in una settimana."),
     Species(id: "igloo", name: "Igloo", rareName: nil, kind: .prop, rarity: .rare, phase: 3,
-            unlock: .challenge(day: 21, text: "Un buco nel ghiaccio con 3 foche", test: { $0.count("icehole") >= 1 && $0.animals("seal") >= 3 }),
+            unlock: .challenge(day: 21, text: "3 foche: pianta 2 buchi nel ghiaccio", test: { $0.animals("seal") >= 3 }),
             emits: Conds(shelter: 4, magic: 0.5), slots: 8,
             blurb: "Una casa di neve, più calda di quanto sembri."),
     Species(id: "fjord", name: "Fiordo", rareName: "Fiordo di cristallo", kind: .water, rarity: .rare, phase: 3,

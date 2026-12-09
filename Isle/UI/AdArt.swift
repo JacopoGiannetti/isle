@@ -43,6 +43,18 @@ struct AdArt: View {
                 await AdRender().runHabits { status = $0 }
             } else if cut == "lists" {
                 await AdRender().runLists { status = $0 }
+            } else if cut == "outro" {
+                await AdRender().runOutro { status = $0 }
+            } else if cut == "stills" {
+                await AdRender().runStills { status = $0 }
+            } else if cut == "preview" {
+                await AdRender().runPreview { status = $0 }
+            } else if cut == "wnstill" {
+                await AdRender().runWhatsNewStills { status = $0 }
+            } else if cut == "event" {
+                await AdRender().runEvent { status = $0 }
+            } else if cut == "header" {
+                await AdRender().runHeader { status = $0 }
             } else {
                 await AdRender().run { status = $0 }
             }
@@ -68,6 +80,9 @@ private enum Cut {
     static let seed = 5.25
     static let toastIn = 5.9
     static let cardOut = 5.6
+    /// Con `-adDays`: il cervo bianco arriva per il ciliegio appena piantato, poi la sua scheda di benvenuto.
+    static let guest = tap + 1.9
+    static let welcome = guest + 0.9
 }
 
 /// I tempi della seconda ad: tempesta, "Done", arcobaleno.
@@ -89,6 +104,22 @@ private enum GymCut {
     static let comeback = 74.6
 }
 
+/// I tempi della chiusura generica delle drama ads (`-adCut outro`): il primo albero piantato col tocco su "Done",
+/// i giorni che corrono fino a un'isola grande e viva, poi il logo.
+private enum OutroCut {
+    static let cardIn = 0.25
+    static let tap = 1.15
+    static let cardOut = 1.6
+    static let drop = tap + 0.15
+    static let land = tap + 0.9
+    static let growFrom = 2.6
+    static let growEnd = 7.4
+    static let animalsEnd = 9.2
+    static let total = 12.6
+    /// I giorni del time-lapse.
+    static let days = 90
+}
+
 /// I tempi della terza ad: schermo diviso, poi solo l'isola.
 private enum VsCut {
     static let firstTick = 0.4
@@ -105,13 +136,21 @@ private enum VsCut {
 
 @MainActor
 private final class AdRender {
-    let size = CGSize(width: 360, height: 640)
+    /// 9:16 per le ad; con `-adCut preview` la proporzione dei video di anteprima dell'App Store (886×1920).
+    var size = UserDefaults.standard.string(forKey: "adCut") == "preview" ? CGSize(width: 360, height: 780) : CGSize(width: 360, height: 640)
     let scale: CGFloat = 3
     /// L'isola si disegna più grande del fotogramma: nello zoom resta nitida.
     let skScale: CGFloat = 4
     let fps = 30.0
     /// Senza titoli: l'aggancio lo fa un video di reazione montato prima.
     let clean = UserDefaults.standard.bool(forKey: "adClean")
+    /// `-adDays 21`: il time-lapse della lettura si ferma al giorno 21 (format Tipple "What 3 weeks of reading did…"),
+    /// senza tempesta né mondi: dopo gli animali c'è la chiusura.
+    let runDays: Int? = { let n = UserDefaults.standard.integer(forKey: "adDays"); return n > 0 ? n : nil }()
+    /// `-adPin YES` sulla storia: l'aggancio resta fisso in alto (format Tipple), le didascalie scendono sotto.
+    let pin = UserDefaults.standard.bool(forKey: "adPin")
+    /// `-adBunny YES` sulla storia della lettura: la tempesta vista dal coniglio Luna, che chiede di tornare e resta.
+    let bunny = UserDefaults.standard.bool(forKey: "adBunny")
 
     private var cues: [[String: Any]] = []
     private let device = MTLCreateSystemDefaultDevice()!
@@ -139,9 +178,13 @@ private final class AdRender {
     }
 
     /// Le piante della vetrina "sunny", piantate un po' alla volta, ognuna appena la sua casella esiste.
-    private func growthHabit() async -> Habit { await growthHabit(baseHabit(), show: .sunny) }
+    private func growthHabit() async -> Habit {
+        guard let n = runDays else { return await growthHabit(baseHabit(), show: .sunny) }
+        return await growthHabit(baseHabit(), show: .sunny, heroDay: Double(n) + 1.55, until: Double(n) - 0.5, spread: Double(n) - 3)
+    }
 
-    private func growthHabit(_ base: Habit, show: Showcase, late: [Double] = []) async -> Habit {
+    private func growthHabit(_ base: Habit, show: Showcase, late: [Double] = [], heroDay: Double = 64.55,
+                             until: Double = 59.5, spread: Double = 56) async -> Habit {
         var h = base
         _ = Island.order(seed: h.seed)
         let spots = show.habit.placements
@@ -153,12 +196,14 @@ private final class AdRender {
             let key = TileKey(x: p.x, y: p.y)
             guard let tileBorn = born[key] else { continue }
             let tileDay = tileBorn.timeIntervalSince(start) / 86400
-            let even = 1.6 + Double(i) / Double(spots.count) * 56
+            let even = 1.6 + Double(i) / Double(spots.count) * spread
             var q = p
             let isHero = p.species == "goldcherry"
             q.id = isHero ? heroID : "ad-\(i)"
-            q.at = isHero ? at(64.55) : at(max(tileDay + 0.15, even) + 0.5)
-            if !isHero && q.at > at(59.5) { continue }
+            // Nei 21 giorni il seme raro è un Ciliegio bianco: è quello che nell'app attira il Cervo bianco.
+            if isHero && runDays != nil && base.id == "ad-reading" { q.species = "cherry"; q.rare = true }
+            q.at = isHero ? at(heroDay) : at(max(tileDay + 0.15, even) + 0.5)
+            if !isHero && q.at > at(until) { continue }
             out.append(q)
         }
         out.sort { $0.at < $1.at }
@@ -206,7 +251,10 @@ private final class AdRender {
     // MARK: lavoro
 
     func run(_ report: @escaping (String) -> Void) async {
-        let dir = URL.documentsDirectory.appending(path: clean ? "ad-clean" : "ad")
+        let dir = URL.documentsDirectory.appending(path: (clean ? "ad-clean" : "ad") + (runDays.map { "-\($0)d" } ?? ""))
+        // Il giorno a cui arriva il contatore, e dopo quanti giorni c'è il seme d'oro.
+        let N = runDays ?? 60
+        let lastDay = runDays.map { $0 + 9 } ?? 72
         try? FileManager.default.removeItem(at: dir)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 
@@ -256,13 +304,26 @@ private final class AdRender {
         }
         // I giorni del time-lapse, uno per fotogramma utile.
         var days: [Int: World] = [:]
-        for d in 1...72 { days[d] = await world(h, day: Double(d) + 0.45) }
+        for d in 1...lastDay { days[d] = await world(h, day: Double(d) + 0.45) }
 
-        let heroWorld = await world(h, day: 64.6)
+        let heroWorld = await world(h, day: runDays.map { Double($0) + 1.6 } ?? 64.6)
         // Tutte le texture del time-lapse in una volta: durante la crescita l'atlante non cambia più.
         var wanted: [(String, () -> ArtImage)] = []
-        for d in 1...72 { wanted += WorldScene.wantedTextures(for: days[d]!) }
+        for d in 1...lastDay { wanted += WorldScene.wantedTextures(for: days[d]!) }
         wanted += WorldScene.wantedTextures(for: heroWorld)
+        // Il Cervo bianco, attirato dal Ciliegio bianco: arriva camminando e va a stare sotto l'albero.
+        var guestWorld: World?
+        var guest: Resident?
+        if let n = runDays, let he = heroWorld.elements.first(where: { $0.id == heroID }) {
+            let g = Resident(id: "ad-guest", species: "whitedeer", name: "Snow", trait: Trait.allCases[0],
+                             arrived: heroWorld.now.addingTimeInterval(-100), homeID: heroID, homeX: he.x + 0.9, homeY: he.y + 0.9,
+                             lure: Lure(species: "cherry", rare: true, evolved: false, mature: false, day: n + 1))
+            var w = heroWorld
+            w.residents.append(g)
+            guestWorld = w
+            guest = g
+            wanted += WorldScene.wantedTextures(for: w)
+        }
         _ = Textures.pack(wanted)
         // L'orologio dell'app segue i giorni dell'isola: germogli e alberi crescono col time-lapse.
         func clockTo(_ w: World) { Clock.offset = w.now.timeIntervalSinceNow }
@@ -272,7 +333,7 @@ private final class AdRender {
         var grow = shot(days[1]!, sky: .clear, hour: 10.5)
         // La telecamera parte vicina all'isola appena nata e si allarga fino a quella finale.
         let near = framing(days[5]!, sky: .clear, hour: 10.5, drop: 0.1)
-        let far = framing(days[72]!, sky: .clear, hour: 10.5)
+        let far = framing(days[lastDay]!, sky: .clear, hour: 10.5)
         (grow.camPos, grow.camScale) = near
 
         var growWorld = days[1]!
@@ -301,9 +362,20 @@ private final class AdRender {
         warm(&grow)
 
         let limit = UserDefaults.standard.integer(forKey: "adFrames")
-        let count = limit > 0 ? limit : Int(Cut.total * fps)
+        let total = runDays == nil ? Cut.total : Cut.animalsEnd + 3.2
+        let count = limit > 0 ? limit : Int(total * fps)
         var shownDay = 1
         var heroPlanted = false
+        var heroDropped = false
+        var guestIn = false
+        var lastNote = 0
+        // Il seme cade subito dopo il tocco su "Done" e atterra 0,75 s dopo, come nell'app.
+        let heroDrop = Cut.tap + 0.15, heroLand = Cut.tap + 0.9
+        let heroEl = heroWorld.elements.first { $0.id == heroID }
+        let heroPoint = heroEl.map { Iso.point($0.x, $0.y) }
+        let heroTile = h.placements.first { $0.id == heroID }.map { TileKey(x: $0.x, y: $0.y) }
+        cue("sfx", heroDrop, ["file": "Sounds/seed-fall.m4a", "volume": 0.6])
+        cue("sfx", heroLand, ["file": "Sounds/seed-land.m4a", "volume": 0.6])
         var lastWorld = -1
         cue("music", 0)
 
@@ -314,30 +386,65 @@ private final class AdRender {
             let zp = ease(t / (Cut.growEnd + 0.4))
             grow.camPos = CGPoint(x: near.0.x + (far.0.x - near.0.x) * zp, y: near.0.y + (far.0.y - near.0.y) * zp)
             grow.camScale = near.1 * pow(far.1 / near.1, zp)
+            // Il seme d'oro si vede cadere da vicino: la telecamera va sulla sua casella, poi torna sugli animali.
+            if t >= Cut.holdEnd && t < Cut.animalsEnd, let hp = heroPoint {
+                let Z: CGFloat = runDays != nil
+                    ? (t < Cut.guest ? 1 + 3.0 * ease((t - Cut.holdEnd) / 0.9) : 4.0 - 0.6 * ease((t - Cut.guest) / 1.0))
+                    : t < Cut.doneEnd ? 1 + 3.0 * ease((t - Cut.holdEnd) / 0.9)
+                    : 4.0 - 2.4 * ease((t - Cut.doneEnd) / 1.5)
+                let k0 = grow.camScale!, b = grow.camPos!
+                let w = (Z - 1) / 3.0
+                // La casella un po' sopra il centro: sotto c'è la card "Done".
+                var target = CGPoint(x: hp.x, y: hp.y - 40 * k0 / Z)
+                // Quando arriva il cervo la telecamera lo segue, come nell'app col primo animale (sopra la sua scheda).
+                if t >= Cut.guest, let n = findNode(grow.scene, AnimalNode.self, { $0.info.id == "ad-guest" }) {
+                    let gp = n.parent.map { grow.scene.convert(n.position, from: $0) } ?? n.position
+                    let f = ease((t - Cut.guest) / 0.8)
+                    let gt = CGPoint(x: gp.x, y: gp.y - 90 * k0 / Z)
+                    target = CGPoint(x: target.x + (gt.x - target.x) * f, y: target.y + (gt.y - target.y) * f)
+                }
+                grow.camPos = CGPoint(x: b.x + (target.x - b.x) * w, y: b.y + (target.y - b.y) * w)
+                grow.camScale = k0 / Z
+            }
+            if t >= heroDrop && !heroDropped, let hk = heroTile {
+                heroDropped = true
+                // Parte dal bordo alto dello schermo, non da fuori: così si vede cadere tutto.
+                grow.scene.playSeedDrop(at: hk, scale: 4.0, height: 260 * (grow.camScale ?? 1)) {}
+            }
 
             // Cosa succede nell'isola che cresce.
             if t < Cut.growEnd {
                 let p = min(1, t / (Cut.growEnd - 0.15))
-                let d = max(1, min(60, Int((1 + 59 * pow(p, 0.9)).rounded())))
+                let d = max(1, min(N, Int((1 + Double(N - 1) * pow(p, 0.9)).rounded())))
                 if d != shownDay {
                     shownDay = d
                     growWorld = days[d]!
                     clockTo(growWorld)
                     grow.scene.apply(growWorld, animated: true)
-                    if d % 4 == 0 || d == 60 { cue("tick", t, ["n": d]) }
+                    if runDays == nil {
+                        if d % 4 == 0 || d == 60 { cue("tick", t, ["n": d]) }
+                    } else {
+                        // Le 16 note della scala distribuite sui giorni: sempre una nota nuova, mai la stessa due volte.
+                        let note = 1 + Int(Double(d - 1) / Double(N - 1) * 15)
+                        if note > lastNote { lastNote = note; cue("tick", t, ["n": note * 4]) }
+                    }
                 }
-            } else if t >= Cut.seed && !heroPlanted {
+            } else if t >= heroLand && !heroPlanted {
                 heroPlanted = true
                 // Il seme in diretta: il giorno dopo, con la pianta appena messa giù.
                 growWorld = heroWorld
                 clockTo(growWorld)
                 grow.scene.apply(growWorld, animated: true)
-                cue("seed", t)
-            } else if t >= Cut.doneEnd && t < Cut.animalsEnd {
+            } else if let gw = guestWorld, t >= Cut.guest, !guestIn {
+                guestIn = true
+                growWorld = gw
+                clockTo(gw)
+                grow.scene.apply(gw, animated: true)
+            } else if runDays == nil && t >= Cut.doneEnd && t < Cut.animalsEnd {
                 // Gli animali: qualche giorno in più, lento, così si vedono arrivare.
                 let p = (t - Cut.doneEnd) / (Cut.animalsEnd - Cut.doneEnd)
-                let d = 65 + Int(p * 7)
-                if d != shownDay && d <= 72 {
+                let d = N + 5 + Int(p * 4)
+                if d != shownDay && d <= lastDay {
                     shownDay = d
                     growWorld = days[d]!
                     clockTo(growWorld)
@@ -346,15 +453,21 @@ private final class AdRender {
             }
 
             let frame: AnyView
-            if t < Cut.animalsEnd {
+            if t < Cut.animalsEnd || (runDays != nil && t < Cut.animalsEnd + 0.01) {
                 grow.clock += 1 / fps
                 // Ci si avvicina al seme, poi ancora di più agli animali.
-                let zoom = t < Cut.holdEnd ? 1
+                let zoom: CGFloat = heroPoint != nil ? 1 : t < Cut.holdEnd ? 1
                     : t < Cut.doneEnd ? 1 + 0.35 * ease((t - Cut.holdEnd) / 1.2)
                     : 1.35 + 0.4 * ease((t - Cut.doneEnd) / 2.5)
                 let img = render(&grow)
-                frame = AnyView(compose(grow.scene, img, t: t, zoom: zoom, focus: CGPoint(x: 0.5, y: 0.52)) { overlay(t: t, day: shownDay) })
-            } else if t < Cut.stormEnd {
+                let fx = heroTile.map { onScreen(Iso.point(Double($0.x), Double($0.y)), grow.scene) }
+                frame = AnyView(compose(grow.scene, img, t: t, zoom: zoom, focus: CGPoint(x: 0.5, y: 0.52)) {
+                    ZStack {
+                        if let fx { dropFX(t: t, land: heroLand, at: fx.0, scale: fx.1) }
+                        overlay(t: t, day: shownDay)
+                    }
+                })
+            } else if runDays == nil && t < Cut.stormEnd {
                 if lastWorld != -2 {
                     lastWorld = -2
                     clockTo(stormy)
@@ -367,7 +480,7 @@ private final class AdRender {
                 let img = render(&storm!)
                 let zoom = 1.08 + 0.06 * ((t - Cut.animalsEnd) / 3)
                 frame = AnyView(compose(storm!.scene, img, t: t, zoom: zoom, focus: CGPoint(x: 0.5, y: 0.55)) { overlay(t: t, day: shownDay) })
-            } else if t < Cut.worldsEnd {
+            } else if runDays == nil && t < Cut.worldsEnd {
                 let k = min(shows.count - 1, Int((t - Cut.stormEnd) / ((Cut.worldsEnd - Cut.stormEnd) / Double(shows.count))))
                 if k != lastWorld {
                     lastWorld = k
@@ -390,7 +503,9 @@ private final class AdRender {
                 }
                 grow.clock += 1 / fps
                 let img = render(&grow)
-                frame = AnyView(compose(grow.scene, img, t: t, zoom: 1, focus: CGPoint(x: 0.5, y: 0.5), dim: true) { overlay(t: t, day: shownDay) })
+                let endZoom = runDays == nil ? 1 : 1.6 - 0.6 * ease((t - Cut.animalsEnd) / 0.8)
+                frame = AnyView(compose(grow.scene, img, t: t, zoom: endZoom, focus: CGPoint(x: 0.5, y: 0.52), dim: true,
+                                        dimFrom: runDays == nil ? Cut.worldsEnd : Cut.animalsEnd) { overlay(t: t, day: shownDay) })
             }
 
             autoreleasepool {
@@ -406,8 +521,14 @@ private final class AdRender {
             }
         }
         cue("tap", Cut.tap)
-        cue("rare", Cut.toastIn)
-        cue("animals", Cut.doneEnd + 0.6)
+        cue("rare", heroLand + 0.1)
+        if guest != nil {
+            cue("sfx", Cut.guest, ["file": "Sounds/fox-in.m4a", "volume": 0.7])
+            cue("sfx", Cut.guest + 1.0, ["file": "Sounds/v-deer.m4a", "volume": 0.8])
+            cue("sfx", Cut.welcome + 0.1, ["file": "Sounds/rare.m4a", "volume": 0.45])
+        } else {
+            cue("animals", Cut.doneEnd + 0.6)
+        }
         if let data = try? JSONSerialization.data(withJSONObject: ["fps": fps, "frames": count, "cues": cues], options: .prettyPrinted) {
             try? data.write(to: dir.appending(path: "cues.json"))
         }
@@ -418,6 +539,700 @@ private final class AdRender {
 
 
 
+
+    // MARK: - Chiusura generica delle drama ads
+
+    /// La stessa abitudine fatta ogni giorno per 90 giorni, con la prima pianta messa in diretta al giorno 1.
+    private func outroHabit() async -> Habit {
+        let N = OutroCut.days
+        let base = baseHabit(id: "ad-outro", title: "Today's habit", answers: (0..<(N + 8)).map { Double($0) + 0.4 })
+        // Il ciliegio d'oro non serve: lo si manda oltre la fine, e la prima pianta diventa quella in diretta.
+        var h = await growthHabit(base, show: .sunny, heroDay: Double(N + 60), until: Double(N) - 0.5, spread: Double(N) - 8)
+        h.placements = h.placements.map { p in var q = p; if q.id == heroID { q.id = "ad-gold" }; return q }
+        if let i = h.placements.indices.min(by: { h.placements[$0].at < h.placements[$1].at }) {
+            h.placements[i].id = heroID
+            h.placements[i].at = at(1.9)
+        }
+        h.placements.sort { $0.at < $1.at }
+        return h
+    }
+
+    func runOutro(_ report: @escaping (String) -> Void) async {
+        let dir = URL.documentsDirectory.appending(path: "ad-outro")
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let N = OutroCut.days
+
+        report("Simulo \(N) giorni…")
+        let h = await outroHabit()
+        var days: [Int: World] = [:]
+        days[1] = await world(h, day: 1.45)
+        for d in 2...N { days[d] = await world(h, day: Double(d) + 0.45) }
+        let planted = await world(h, day: 2.0)
+        var wanted: [(String, () -> ArtImage)] = []
+        for d in 1...N { wanted += WorldScene.wantedTextures(for: days[d]!) }
+        wanted += WorldScene.wantedTextures(for: planted)
+        _ = Textures.pack(wanted)
+        func clockTo(_ w: World) { Clock.offset = w.now.timeIntervalSinceNow }
+        defer { Clock.offset = 0 }
+        clockTo(days[1]!)
+
+        var grow = shot(days[1]!, sky: .clear, hour: 10.5)
+        let near = framing(days[4]!, sky: .clear, hour: 10.5, drop: 0.1)
+        let far = framing(days[N]!, sky: .clear, hour: 10.5)
+        (grow.camPos, grow.camScale) = near
+        grow.scene.apply(days[1]!, animated: false)
+        warm(&grow)
+
+        let heroEl = planted.elements.first { $0.id == heroID }
+        let heroPoint = heroEl.map { Iso.point($0.x, $0.y) }
+        let heroTile = h.placements.first { $0.id == heroID }.map { TileKey(x: $0.x, y: $0.y) }
+
+        let limit = UserDefaults.standard.integer(forKey: "adFrames")
+        let count = limit > 0 ? limit : Int(OutroCut.total * fps)
+        var shownDay = 1
+        var dropped = false, landed = false
+        var lastNote = 0
+        // Il mix della chiusura: musica bassa che sfuma prima della sigla del logo, così non si sovrappongono;
+        // scala e animali sotto la musica, non sopra.
+        cue("sfx", 0, ["file": "Music/forest.m4a", "volume": 0.3, "length": OutroCut.animalsEnd + 0.3, "fade": 1.0])
+        cue("tap", OutroCut.tap)
+        cue("sfx", OutroCut.drop, ["file": "Sounds/seed-fall.m4a", "volume": 0.45])
+        cue("sfx", OutroCut.land, ["file": "Sounds/seed-land.m4a", "volume": 0.45])
+        cue("sfx", OutroCut.growEnd + 0.3, ["file": "Sounds/fox-in.m4a", "volume": 0.25])
+        cue("sfx", OutroCut.animalsEnd, ["file": "Sounds/title.m4a", "volume": 0.6])
+
+        for i in 0..<count {
+            let t = Double(i) / fps
+            // La telecamera: vicina sulla casella del primo albero, poi si allarga con l'isola che cresce.
+            if t < OutroCut.growFrom {
+                grow.camPos = near.0
+                grow.camScale = near.1
+                if let hp = heroPoint {
+                    let inZ = ease((t - 0.1) / 0.9), outZ = ease((t - OutroCut.land - 0.3) / 0.9)
+                    let Z = 1 + 1.4 * inZ * (1 - outZ)
+                    let k0 = near.1
+                    let target = CGPoint(x: hp.x, y: hp.y - 40 * k0 / Z)
+                    let w = (Z - 1) / 1.4
+                    grow.camPos = CGPoint(x: near.0.x + (target.x - near.0.x) * w, y: near.0.y + (target.y - near.0.y) * w)
+                    grow.camScale = k0 / Z
+                }
+            } else {
+                let zp = ease((t - OutroCut.growFrom) / (OutroCut.growEnd - OutroCut.growFrom + 0.3))
+                grow.camPos = CGPoint(x: near.0.x + (far.0.x - near.0.x) * zp, y: near.0.y + (far.0.y - near.0.y) * zp)
+                grow.camScale = near.1 * pow(far.1 / near.1, zp)
+            }
+            if t >= OutroCut.drop && !dropped, let hk = heroTile {
+                dropped = true
+                grow.scene.playSeedDrop(at: hk, scale: 4.0, height: 260 * (grow.camScale ?? 1)) {}
+            }
+            if t >= OutroCut.land && !landed {
+                landed = true
+                clockTo(planted)
+                grow.scene.apply(planted, animated: true)
+            }
+            if t >= OutroCut.growFrom && t < OutroCut.growEnd {
+                let p = min(1, (t - OutroCut.growFrom) / (OutroCut.growEnd - OutroCut.growFrom - 0.2))
+                let d = max(2, min(N, Int((2 + Double(N - 2) * pow(p, 0.9)).rounded())))
+                if d != shownDay {
+                    shownDay = d
+                    clockTo(days[d]!)
+                    grow.scene.apply(days[d]!, animated: true)
+                    let note = 1 + Int(Double(d - 2) / Double(N - 2) * 15)
+                    if note > lastNote { lastNote = note; cue("sfx", t, ["file": "Sounds/step-\(note).m4a", "volume": 0.16]) }
+                }
+            }
+            grow.clock += 1 / fps
+            let img = render(&grow)
+            let zoom: CGFloat = t < OutroCut.growFrom ? 1.05 : 1.05 + 0.3 * ease((t - OutroCut.growFrom) / 1.2) + 0.08 * ease((t - OutroCut.growEnd) / 1.8)
+            let fx = heroTile.map { onScreen(Iso.point(Double($0.x), Double($0.y)), grow.scene) }
+            let frame = compose(grow.scene, img, t: t, zoom: zoom, focus: CGPoint(x: 0.5, y: 0.54),
+                                dim: t >= OutroCut.animalsEnd, dimFrom: OutroCut.animalsEnd) {
+                ZStack {
+                    if let fx, t < OutroCut.growFrom { dropFX(t: t, land: OutroCut.land, at: fx.0, scale: fx.1) }
+                    outroOverlay(t: t, day: shownDay)
+                }
+            }
+            autoreleasepool {
+                let r = ImageRenderer(content: frame.frame(width: size.width, height: size.height).clipped())
+                r.scale = scale
+                if let jpg = r.uiImage?.jpegData(compressionQuality: 0.93) {
+                    try? jpg.write(to: dir.appending(path: String(format: "%05d.jpg", i)))
+                }
+            }
+            if i % 15 == 0 {
+                report("Fotogrammi \(i)/\(count)")
+                await Task.yield()
+            }
+        }
+        if let data = try? JSONSerialization.data(withJSONObject: ["fps": fps, "frames": count, "cues": cues], options: .prettyPrinted) {
+            try? data.write(to: dir.appending(path: "cues.json"))
+        }
+        report("Fatto: \(count) fotogrammi\n\(dir.path)")
+        print("AD FRAMES \(count) -> \(dir.path)")
+    }
+
+    @ViewBuilder private func outroOverlay(t: Double, day: Int) -> some View {
+        let N = OutroCut.days
+        ZStack(alignment: .top) {
+            if t < OutroCut.animalsEnd {
+                let line = t < OutroCut.growFrom ? "One small habit." : t < OutroCut.growEnd ? "Show up every day…" : "…and watch it grow 🌱"
+                let from = t < OutroCut.growFrom ? 0 : t < OutroCut.growEnd ? OutroCut.growFrom : OutroCut.growEnd
+                let gold = day >= N
+                let beat = gold ? spring((t - OutroCut.growEnd + 0.2) / 0.5) : 0
+                VStack(spacing: 6) {
+                    headline(line, size: 30)
+                        .opacity(ease((t - from) / 0.25))
+                        .scaleEffect(0.9 + 0.1 * spring((t - from) / 0.45))
+                    Text("DAY \(day)")
+                        .font(.system(size: 64, weight: .black, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(gold
+                            ? AnyShapeStyle(LinearGradient(colors: [Color(hex: 0xFFF3C4), Theme.gold], startPoint: .top, endPoint: .bottom))
+                            : AnyShapeStyle(Color.white))
+                        .shadow(color: Color(hex: 0x0B1A2A, opacity: 0.55), radius: 0, y: 3)
+                        .shadow(color: gold ? Theme.gold.opacity(0.7) : .clear, radius: 18)
+                        .scaleEffect(1 + 0.18 * beat * (1 - min(1, max(0, t - OutroCut.growEnd) / 1)))
+                }
+                .padding(.top, 96)
+            }
+            if t < OutroCut.growFrom {
+                doneCard(t: t, cardIn: OutroCut.cardIn, tap: OutroCut.tap, cardOut: OutroCut.cardOut,
+                         icon: "✅", title: "Today's habit", sub: "Day 1")
+            } else if t >= OutroCut.growEnd + 0.3 && t < OutroCut.animalsEnd {
+                toast("🦊 New friends moved in!", t: t, from: OutroCut.growEnd + 0.3).padding(.top, 420)
+            }
+            if t >= OutroCut.animalsEnd {
+                endCard(t: t, from: OutroCut.animalsEnd)
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .top)
+    }
+
+    /// `-adCut stills`: l'isola della chiusura in quattro momenti lontani tra loro, più la tempesta, a 1080×1920 senza
+    /// testi: sono i riferimenti dello schermo del telefono nei cartoni.
+    func runStills(_ report: @escaping (String) -> Void) async {
+        let dir = URL.documentsDirectory.appending(path: "ad-stills")
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        report("Simulo…")
+        let h = await outroHabit()
+        // Uno schermo per ogni momento in cui il telefono compare nel cartone, col cielo di quell'ora:
+        // la notte di Capodanno (vuota, poi il primo albero), l'alba degli allenamenti, la tempesta del giorno 10,
+        // il tramonto con l'isola folta, e il finale: l'isola piena sotto l'aurora, la notte magica o l'arcobaleno.
+        let shots: [(String, Double?, Sky, Double, Bool)] = [
+            ("1-night-empty", 1.45, .starfall, 23.5, false),
+            ("2-night-first-tree", 2.0, .fireflies, 23.5, false),
+            ("3-dawn-growing", 12.45, .mist, 6.8, false),
+            ("4-storm", 12.45, .thunder, 16, true),
+            ("5-sunset-lush", 45.45, .blaze, 19.3, false),
+            ("6-full-aurora", nil, .aurora, 23.5, false),
+            ("6-full-magic", nil, .magic, 23, false),
+            ("6-full-rainbow", nil, .rainbow, 11, false),
+        ]
+        for (name, day, sky, hour, isStorm) in shots {
+            report(name)
+            var w: World
+            if let day { w = await world(h, day: day) } else { w = await sim(.sunny) }
+            if isStorm { w.storm = 3; w.wither = 0.26; w.weather = .rain }
+            Clock.offset = day == nil ? 0 : w.now.timeIntervalSinceNow
+            _ = Textures.pack(WorldScene.wantedTextures(for: w))
+            let (scene, img) = still(w, sky: sky, hour: hour, drop: 0)
+            // Stretta sull'isola: nello schermo del telefono dei cartoni deve riempire il riquadro.
+            let v = compose(scene, img, t: 1, zoom: 1.28, focus: CGPoint(x: 0.5, y: 0.43), rain: isStorm ? 0.9 : 0) { EmptyView() }
+            let r = ImageRenderer(content: v.frame(width: size.width, height: size.height).clipped())
+            r.scale = scale
+            if let png = r.uiImage?.pngData() { try? png.write(to: dir.appending(path: name + ".png")) }
+        }
+        Clock.offset = 0
+        report("Fatto\n\(dir.path)")
+        print("AD STILLS -> \(dir.path)")
+    }
+
+    // MARK: - Video di anteprima dell'App Store
+
+    /// `-adCut preview`: il video di anteprima (886×1920, tra 15 e 30 s). Le nuvole dell'onboarding si aprono
+    /// sull'isola vuota, il primo seme piantato con "Done", i giorni che corrono fino a un'isola piena di animali,
+    /// la tempesta di quando salti, gli altri mondi e il logo.
+    func runPreview(_ report: @escaping (String) -> Void) async {
+        let dir = URL.documentsDirectory.appending(path: "ad-preview")
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let N = OutroCut.days
+        // Dopo `o` secondi di nuvole partono i tempi della chiusura (OutroCut), poi tempesta, mondi e logo.
+        // Prima, come nell'onboarding: le nuvole si aprono su un'isola già piena, di giorno, con l'arcobaleno.
+        // Dopo `H` secondi un altro passaggio di nuvole porta all'isola vuota, e da lì partono i tempi della chiusura.
+        let H = 3.6
+        let o = H
+        let A = o + OutroCut.animalsEnd, S = A + 3.2, Wd = S + 4.0, total = Wd + 2.8
+        let heroShow = Showcase.rainbow
+        let heroWorld = await sim(heroShow)
+        var hero: Shot?
+        var heroDone = false
+
+        report("Simulo \(N) giorni…")
+        let h = await outroHabit()
+        var days: [Int: World] = [:]
+        days[1] = await world(h, day: 1.45)
+        for d in 2...N { days[d] = await world(h, day: Double(d) + 0.45) }
+        let planted = await world(h, day: 2.0)
+        var wanted: [(String, () -> ArtImage)] = []
+        for d in 1...N { wanted += WorldScene.wantedTextures(for: days[d]!) }
+        wanted += WorldScene.wantedTextures(for: planted)
+        _ = Textures.pack(wanted)
+        func clockTo(_ w: World) { Clock.offset = w.now.timeIntervalSinceNow }
+        defer { Clock.offset = 0 }
+        clockTo(days[1]!)
+
+        var stormy = days[N]!
+        stormy.storm = 3
+        stormy.wither = 0.26
+        stormy.weather = .rain
+        // Tutti i mondi, compresi i due nuovi (Villaggio e Villaggio di Babbo Natale): devono sembrare tanti, e in arrivo.
+        let shows = [Showcase.zen, .arctic, .village, .savanna, .prehistoric, .santa, .farm, .magic]
+        var worldStates: [World] = []
+        for show in shows {
+            let sh = show.habit
+            _ = Island.order(seed: sh.seed)
+            worldStates.append(await Task.detached(priority: .userInitiated) { Sim.run(sh) }.value)
+        }
+
+        var grow = shot(days[1]!, sky: .clear, hour: 10.5)
+        let near = framing(days[4]!, sky: .clear, hour: 10.5, drop: 0.1)
+        let far = framing(days[N]!, sky: .clear, hour: 10.5)
+        (grow.camPos, grow.camScale) = near
+        grow.scene.apply(days[1]!, animated: false)
+        warm(&grow)
+
+        let heroEl = planted.elements.first { $0.id == heroID }
+        let heroPoint = heroEl.map { Iso.point($0.x, $0.y) }
+        let heroTile = h.placements.first { $0.id == heroID }.map { TileKey(x: $0.x, y: $0.y) }
+
+        let limit = UserDefaults.standard.integer(forKey: "adFrames")
+        let count = limit > 0 ? limit : Int(total * fps)
+        var shownDay = 1
+        var dropped = false, landed = false
+        var lastNote = 0
+        let foxImage = animalByID["fox"].map { AnimalArt.portrait($0, scale: 8) }
+        var storm: Shot?
+        var worlds: [Int: Shot] = [:]
+        var lastWorld = -1
+        var growBack = false
+        cue("sfx", 0, ["file": "Sounds/cloud-1.m4a", "volume": 0.5])
+        cue("sfx", H - 0.75, ["file": "Sounds/cloud-2.m4a", "volume": 0.4])
+        cue("sfx", 0, ["file": "Music/forest.m4a", "volume": 0.3, "length": A + 0.3, "fade": 1.0])
+        cue("tap", o + OutroCut.tap)
+        cue("sfx", o + OutroCut.drop, ["file": "Sounds/seed-fall.m4a", "volume": 0.45])
+        cue("sfx", o + OutroCut.land, ["file": "Sounds/seed-land.m4a", "volume": 0.45])
+        cue("sfx", o + OutroCut.growEnd + 0.3, ["file": "Sounds/fox-in.m4a", "volume": 0.25])
+
+        for i in 0..<count {
+            let t = Double(i) / fps
+            let tt = t - o
+            var frame: AnyView
+            if t < H {
+                if hero == nil {
+                    Clock.offset = 0
+                    var s = shot(heroWorld, sky: heroShow.sky, hour: heroShow.hour)
+                    warm(&s)
+                    hero = s
+                }
+                hero!.clock += 1 / fps
+                let img = render(&hero!)
+                frame = AnyView(compose(hero!.scene, img, t: t, zoom: 1.36 + 0.1 * (t / H), focus: CGPoint(x: 0.5, y: 0.5)) {
+                    ZStack {
+                        if t < 2.4 { previewClouds(t: t) }
+                        if t > H - 0.75 { cloudCover(t - (H - 0.75)) }
+                    }
+                })
+            } else if t < A {
+                if !heroDone {
+                    // L'isola piena ha rifatto l'atlante delle texture: quella vuota riprende le sue.
+                    heroDone = true
+                    clockTo(days[1]!)
+                    grow.scene.apply(days[1]!, animated: false)
+                    warm(&grow)
+                }
+                if tt < OutroCut.growFrom {
+                    grow.camPos = near.0
+                    grow.camScale = near.1
+                    if let hp = heroPoint {
+                        let inZ = ease((tt - 0.1) / 0.9), outZ = ease((tt - OutroCut.land - 0.3) / 0.9)
+                        let Z = 1 + 1.4 * inZ * (1 - outZ)
+                        let k0 = near.1
+                        let target = CGPoint(x: hp.x, y: hp.y - 40 * k0 / Z)
+                        let w = (Z - 1) / 1.4
+                        grow.camPos = CGPoint(x: near.0.x + (target.x - near.0.x) * w, y: near.0.y + (target.y - near.0.y) * w)
+                        grow.camScale = k0 / Z
+                    }
+                } else {
+                    let zp = ease((tt - OutroCut.growFrom) / (OutroCut.growEnd - OutroCut.growFrom + 0.3))
+                    grow.camPos = CGPoint(x: near.0.x + (far.0.x - near.0.x) * zp, y: near.0.y + (far.0.y - near.0.y) * zp)
+                    grow.camScale = near.1 * pow(far.1 / near.1, zp)
+                }
+                if tt >= OutroCut.drop && !dropped, let hk = heroTile {
+                    dropped = true
+                    grow.scene.playSeedDrop(at: hk, scale: 4.0, height: 260 * (grow.camScale ?? 1)) {}
+                }
+                if tt >= OutroCut.land && !landed {
+                    landed = true
+                    clockTo(planted)
+                    grow.scene.apply(planted, animated: true)
+                }
+                if tt >= OutroCut.growFrom && tt < OutroCut.growEnd {
+                    let p = min(1, (tt - OutroCut.growFrom) / (OutroCut.growEnd - OutroCut.growFrom - 0.2))
+                    let d = max(2, min(N, Int((2 + Double(N - 2) * pow(p, 0.9)).rounded())))
+                    if d != shownDay {
+                        shownDay = d
+                        clockTo(days[d]!)
+                        grow.scene.apply(days[d]!, animated: true)
+                        let note = 1 + Int(Double(d - 2) / Double(N - 2) * 15)
+                        if note > lastNote { lastNote = note; cue("sfx", t, ["file": "Sounds/step-\(note).m4a", "volume": 0.16]) }
+                    }
+                }
+                grow.clock += 1 / fps
+                let img = render(&grow)
+                let zoom: CGFloat = tt < OutroCut.growFrom ? 1.05 : 1.05 + 0.3 * ease((tt - OutroCut.growFrom) / 1.2) + 0.08 * ease((tt - OutroCut.growEnd) / 1.8)
+                let fx = heroTile.map { onScreen(Iso.point(Double($0.x), Double($0.y)), grow.scene) }
+                frame = AnyView(compose(grow.scene, img, t: t, zoom: zoom, focus: CGPoint(x: 0.5, y: 0.54)) {
+                    ZStack {
+                        if let fx, tt >= 0, tt < OutroCut.growFrom { dropFX(t: tt, land: OutroCut.land, at: fx.0, scale: fx.1) }
+                        if tt >= 0 { outroOverlay(t: tt, day: shownDay) }
+                        if t < H + 1.5 { cloudThrough(t - H) }
+                    }
+                })
+            } else if t < S {
+                if lastWorld != -2 {
+                    lastWorld = -2
+                    clockTo(stormy)
+                    cue("storm", t)
+                    var s = shot(stormy, sky: .thunder, hour: 16)
+                    warm(&s)
+                    storm = s
+                }
+                storm!.clock += 1 / fps
+                let img = render(&storm!)
+                let zoom = 1.08 + 0.06 * ((t - A) / 3)
+                // Chi parla è la volpe, disegnata grande sotto l'isola col suo fumetto (come Luna nell'ad della palestra).
+                frame = AnyView(compose(storm!.scene, img, t: t, zoom: zoom, focus: CGPoint(x: 0.5, y: 0.55), rain: 0.8) {
+                    ZStack(alignment: .top) {
+                        caption("Skip a day…\nstorms roll in ⛈️", t: t, from: A)
+                        if t >= A + 0.9 { speech(t: t, from: A + 0.9, animal: foxImage) }
+                    }
+                    .frame(width: size.width, height: size.height, alignment: .top)
+                })
+            } else if t < Wd {
+                let k = min(shows.count - 1, Int((t - S) / ((Wd - S) / Double(shows.count))))
+                if k != lastWorld {
+                    lastWorld = k
+                    Clock.offset = 0
+                    cue("whoosh", t, ["n": k])
+                    var s = shot(worldStates[k], sky: shows[k].sky, hour: shows[k].hour)
+                    warm(&s)
+                    worlds[k] = s
+                }
+                worlds[k]!.clock += 1 / fps
+                let img = render(&worlds[k]!)
+                // Da vicino: i mondi passano in fretta, devono riempire lo schermo.
+                let wz = 1.42 + 0.05 * ((t - S).truncatingRemainder(dividingBy: (Wd - S) / Double(shows.count)) / ((Wd - S) / Double(shows.count)))
+                frame = AnyView(compose(worlds[k]!.scene, img, t: t, zoom: wz, focus: CGPoint(x: 0.5, y: 0.47)) {
+                    ZStack(alignment: .top) { caption("So many worlds.\nNew ones keep coming ✨", t: t, from: S, pop: false) }
+                        .frame(width: size.width, height: size.height, alignment: .top)
+                })
+            } else {
+                if !growBack {
+                    growBack = true
+                    cue("end", t)
+                    clockTo(days[N]!)
+                    grow.scene.apply(days[N]!, animated: false)
+                    (grow.camPos, grow.camScale) = far
+                }
+                grow.clock += 1 / fps
+                let img = render(&grow)
+                frame = AnyView(compose(grow.scene, img, t: t, zoom: 1.35, focus: CGPoint(x: 0.5, y: 0.54), dim: true, dimFrom: Wd) {
+                    // Siamo già sull'App Store: solo il logo e la frase, senza pulsanti né inviti a scaricare.
+                    ZStack(alignment: .top) { previewEnd(t: t, from: Wd) }
+                        .frame(width: size.width, height: size.height, alignment: .top)
+                })
+            }
+            autoreleasepool {
+                let r = ImageRenderer(content: frame.frame(width: size.width, height: size.height).clipped())
+                r.scale = scale
+                if let jpg = r.uiImage?.jpegData(compressionQuality: 0.93) {
+                    try? jpg.write(to: dir.appending(path: String(format: "%05d.jpg", i)))
+                }
+            }
+            if i % 15 == 0 {
+                report("Fotogrammi \(i)/\(count)")
+                await Task.yield()
+            }
+        }
+        if let data = try? JSONSerialization.data(withJSONObject: ["fps": fps, "frames": count, "cues": cues], options: .prettyPrinted) {
+            try? data.write(to: dir.appending(path: "cues.json"))
+        }
+        report("Fatto: \(count) fotogrammi\n\(dir.path)")
+        print("AD FRAMES \(count) -> \(dir.path)")
+    }
+
+    /// Un passaggio di nuvole tra due scene: prima coprono (`cloudCover`), poi ci si vola dentro (`cloudThrough`).
+    private func cloudCover(_ u: Double) -> some View {
+        CloudLayer(pass: CloudPass(cover: Date().addingTimeInterval(-u), through: nil, first: false))
+            .frame(width: size.width, height: size.height)
+    }
+
+    private func cloudThrough(_ u: Double) -> some View {
+        let now = Date()
+        return CloudLayer(pass: CloudPass(cover: now.addingTimeInterval(-(0.75 + u)), through: now.addingTimeInterval(-u), first: false))
+            .frame(width: size.width, height: size.height)
+    }
+
+    /// La chiusura del video di anteprima: logo e frase, niente pulsante.
+    private func previewEnd(t: Double, from: Double) -> some View {
+        let a = spring((t - from - 0.1) / 0.6)
+        let b = spring((t - from - 0.45) / 0.6)
+        return VStack(spacing: 16) {
+            HStack(spacing: 10) {
+                IsleMark(size: 70)
+                Text("Isle")
+                    .font(.system(size: 64, weight: .heavy, design: .rounded))
+                    .foregroundStyle(LinearGradient(colors: [.white, Color(hex: 0xFFF1D6)], startPoint: .top, endPoint: .bottom))
+            }
+            .shadow(color: Color(hex: 0x0B1A2A, opacity: 0.4), radius: 12, y: 4)
+            .scaleEffect(0.7 + 0.3 * a)
+            .opacity(min(1, a * 1.5))
+            headline("Grow your island,\none habit a day.", size: 28)
+                .opacity(min(1, b * 1.5))
+                .offset(y: (1 - b) * 20)
+        }
+        .padding(.top, 130)
+    }
+
+    /// L'animale che parla: disegnato grande sotto l'isola, col fumetto accanto e una piccola punta verso di lui.
+    @ViewBuilder private func speech(t: Double, from: Double, animal: UIImage?) -> some View {
+        let p = spring((t - from) / 0.5)
+        let q = spring((t - from - 0.25) / 0.5)
+        let a = min(1, (t - from) / 0.12)
+        let bob = sin((t - from) * 3.2) * 3
+        ZStack {
+            if let animal {
+                Image(uiImage: animal)
+                    .resizable().interpolation(.high).scaledToFit()
+                    .frame(width: 230, height: 230)
+                    .shadow(color: Color(hex: 0x10202A, opacity: 0.35), radius: 10, y: 6)
+                    .scaleEffect(0.5 + 0.5 * p, anchor: .bottom)
+                    .opacity(a)
+                    .position(x: size.width * 0.33, y: size.height * 0.80 + bob)
+            }
+            Text("Come back, or I'll\nhave to leave! 🥺")
+                .font(.system(size: 19, weight: .bold, design: .rounded))
+                .foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 13)
+                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white))
+                .background(alignment: .bottomLeading) {
+                    // La punta del fumetto, verso l'animale.
+                    Path { path in
+                        path.move(to: CGPoint(x: 0, y: 26))
+                        path.addLine(to: CGPoint(x: 26, y: 0))
+                        path.addLine(to: CGPoint(x: 34, y: 16))
+                        path.closeSubpath()
+                    }
+                    .fill(.white)
+                    .frame(width: 34, height: 26)
+                    .offset(x: -10, y: 8)
+                }
+                .shadow(color: Color(hex: 0x10202A, opacity: 0.25), radius: 14, y: 6)
+                .scaleEffect(0.5 + 0.5 * q, anchor: .bottomLeading)
+                .opacity(min(1, (t - from - 0.25) / 0.12))
+                .position(x: size.width * 0.70, y: size.height * 0.735)
+        }
+        .frame(width: size.width, height: size.height)
+    }
+
+    /// Le nuvole della prima schermata dell'onboarding: coprono tutto col logo sopra, poi ci si vola dentro.
+    /// `CloudLayer` legge l'orologio: le date si calcolano all'indietro da adesso, un fotogramma alla volta.
+    private func previewClouds(t: Double) -> some View {
+        let fly = 0.55
+        let now = Date()
+        let pass = CloudPass(cover: now.addingTimeInterval(-(1.4 + t)), through: t >= fly ? now.addingTimeInterval(-(t - fly)) : nil, first: true)
+        let a = 1 - ease((t - fly) / 0.45)
+        return ZStack {
+            CloudLayer(pass: pass)
+            HStack(spacing: 10) {
+                IsleMark(size: 64)
+                Text("Isle")
+                    .font(.system(size: 60, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Color(hex: 0x2B4A63))
+            }
+            .scaleEffect(1 + 0.25 * ease((t - fly) / 0.6))
+            .opacity(a)
+            .offset(y: -size.height * 0.08)
+        }
+        .frame(width: size.width, height: size.height)
+    }
+
+    // MARK: - Sfondi della schermata "Novità"
+
+    /// `-adCut wnstill`: i due sfondi fissi della schermata "Novità" (WhatsNew.swift), uno per mondo nuovo.
+    /// L'isola intera sta nella parte alta, sotto il titolo e sopra la scheda con le novità.
+    func runWhatsNewStills(_ report: @escaping (String) -> Void) async {
+        let dir = URL.documentsDirectory.appending(path: "ad-wnstill")
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let sz = CGSize(width: 360, height: 780)
+        size = sz
+        let shots: [(String, Showcase, Sky, Double, Double)] = [
+            ("whatsnew-village", .village, .clear, 18.5, 0),
+            ("whatsnew-santa", Self.eventVillage, .aurora, 21.2, 0.45),
+        ]
+        for (name, show, sky, hour, lift) in shots {
+            report(name)
+            let w = await sim(show)
+            Clock.offset = 0
+            _ = Textures.pack(WorldScene.wantedTextures(for: w))
+            var s = shot(w, sky: sky, hour: hour)
+            // Più piccola dell'inquadratura normale e spostata in alto: sotto ci va la scheda.
+            let k = s.scene.cam.xScale * 0.72
+            let c = Iso.point(0, 0)
+            (s.camPos, s.camScale) = (CGPoint(x: c.x, y: c.y - sz.height * k * 0.20), k)
+            for _ in 0..<Int(6 * fps) { s.clock += 1 / fps; _ = render(&s, size: sz, sk: 4) }
+            let img = render(&s, size: sz, sk: 4)
+            let v = ZStack {
+                SkyView(scene: s.scene, time: 5003)
+                if let img {
+                    Image(uiImage: UIImage(cgImage: img, scale: 4, orientation: .up))
+                        .resizable()
+                        .colorMultiply(Color(uiColor: s.scene.light.color.mix(.white, CGFloat(lift))))
+                }
+            }
+            let r = ImageRenderer(content: v.frame(width: sz.width, height: sz.height).clipped())
+            r.scale = 3
+            if let jpg = r.uiImage?.jpegData(compressionQuality: 0.88) { try? jpg.write(to: dir.appending(path: name + ".jpg")) }
+            // Lo stesso sfondo in movimento per 9 secondi: nell'app parte dall'immagine fissa, che è il suo primo fotogramma.
+            let clip = dir.appending(path: name)
+            try? FileManager.default.createDirectory(at: clip, withIntermediateDirectories: true)
+            for f in 0..<Int(9 * fps) {
+                if f > 0 { s.clock += 1 / fps }
+                let frame = f == 0 ? img : render(&s, size: sz, sk: 4)
+                autoreleasepool {
+                    let fv = ZStack {
+                        SkyView(scene: s.scene, time: 5003 + Double(f) / fps)
+                        if let frame {
+                            Image(uiImage: UIImage(cgImage: frame, scale: 4, orientation: .up))
+                                .resizable()
+                                .colorMultiply(Color(uiColor: s.scene.light.color.mix(.white, CGFloat(lift))))
+                        }
+                    }
+                    let fr = ImageRenderer(content: fv.frame(width: sz.width, height: sz.height).clipped())
+                    fr.scale = 2
+                    if let jpg = fr.uiImage?.jpegData(compressionQuality: 0.92) {
+                        try? jpg.write(to: clip.appending(path: String(format: "f%05d.jpg", f)))
+                    }
+                }
+                if f % 30 == 0 { report("\(name) \(f)"); await Task.yield() }
+            }
+            await Task.yield()
+        }
+        try? "done".write(to: dir.appending(path: "done.txt"), atomically: true, encoding: .utf8)
+        report("Fatto\n\(dir.path)")
+    }
+
+    // MARK: - Evento in-app di Natale
+
+    /// Il villaggio dell'evento: più fitto dell'isola d'esempio dell'app, con gli edifici simbolo stretti intorno
+    /// al grande albero (casa di Babbo Natale dietro, officina e rimessa ai lati, giostra e bancarelle davanti).
+    private static let eventVillage: Showcase = {
+        func s(_ id: String, _ u: Double, _ v: Double, rare: Bool = false) -> Showcase.Spot { Showcase.Spot(species: id, u: u, v: v, rare: rare) }
+        func k(_ id: String, rare: Bool = false) -> Showcase.Kind { Showcase.Kind(species: id, rare: rare) }
+        return Showcase(id: "santa-event", sky: .aurora, hour: 21.2, title: "Notte della vigilia", plan: [
+            s("greattree", 0, 0), s("giftpile", 0.5, 0.5), s("giftpile", -0.5, 0.5, rare: true),
+            s("santahouse", 0, -2), s("toyworkshop", -2, -1), s("sleighshed", 2, -1),
+            s("gingerhouse", -1.5, -2.5, rare: true), s("gingerhouse", 1.5, -2.5), s("icepalace", -3, -3), s("polarstar", 3, -3),
+            s("reindeerstable", 3.5, 0.5), s("postoffice", -3.5, 0.5), s("cookieoven", -1.5, 1.5), s("gingerhouse", 1.5, 1.5),
+            s("icecarousel", 0, 2), s("icerink", -3, 2), s("chestnutstall", 3, 2),
+            s("lightfir", -1, -3), s("lightfir", 1, -3, rare: true), s("lightfir", -4, -1), s("lightfir", 4, -1, rare: true),
+            s("lightfir", -2.5, 3.5), s("lightfir", 2.5, 3.5, rare: true),
+            s("elftent", -4.5, 1.5), s("elftent", 4.5, 1.5, rare: true), s("snowman", -1, 3), s("snowman", 1, 3, rare: true),
+            s("cocoafire", -0.5, 3.5), s("letterbox", -2.5, 0.5), s("icepond", 4, 3), s("giftpile", 0.5, 3.5),
+        ], fill: Showcase.Fill(back: [k("lightfir"), k("littlefir"), k("lightfir", rare: true), k("elftent")],
+                               side: [k("lightfir"), k("gingerhouse"), k("elftent"), k("snowman"), k("littlefir")],
+                               front: [k("giftpile"), k("snowman"), k("cocoafire"), k("giftpile", rare: true), k("lightfir")]), land: .santa)
+    }()
+
+    /// `-adCut event`: le immagini dell'evento in-app dell'App Store per il Villaggio di Babbo Natale.
+    /// Scheda 16:9 (3840×2160) e pagina 9:16 (2160×3840), senza testo né logo, come chiede Apple.
+    /// Tre cieli tra cui scegliere: la vigilia al crepuscolo, l'aurora, le stelle cadenti.
+    func runEvent(_ report: @escaping (String) -> Void) async {
+        let dir = URL.documentsDirectory.appending(path: "ad-event")
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        report("Simulo il Villaggio di Babbo Natale…")
+        let w = await sim(Self.eventVillage)
+        Clock.offset = 0
+        _ = Textures.pack(WorldScene.wantedTextures(for: w))
+        let skies: [(String, Sky, Double)] = [("aurora", .aurora, 21.2)]
+        let formats: [(String, CGSize, CGFloat, CGPoint)] = [
+            ("card-16x9", CGSize(width: 640, height: 360), 0.125, CGPoint(x: 0, y: -0.2)),
+            ("page-9x16", CGSize(width: 360, height: 640), 0.27, CGPoint(x: 0, y: 0.2)),
+        ]
+        for (fname, sz, zoom, focus) in formats {
+            size = sz
+            for (sname, sky, hour) in skies {
+                report("\(fname) \(sname)")
+                var s = shot(w, sky: sky, hour: hour)
+                // Da vicino, sul grande albero al centro del villaggio: l'isola intera a queste misure è un puntino.
+                let k = s.scene.cam.xScale * zoom
+                let c = Iso.point(Double(focus.x), Double(focus.y))
+                (s.camPos, s.camScale) = (CGPoint(x: c.x, y: c.y + sz.height * k * 0.06), k)
+                // Qualche secondo in più: la neve deve aver riempito tutto il cielo.
+                for _ in 0..<Int(6 * fps) { s.clock += 1 / fps; _ = render(&s, size: sz, sk: 6) }
+                let img = render(&s, size: sz, sk: 6)
+                let v = ZStack {
+                    SkyView(scene: s.scene, time: 5003)
+                    if let img {
+                        Image(uiImage: UIImage(cgImage: img, scale: 6, orientation: .up))
+                            .resizable()
+                            // La notte dell'app è scura: per una vetrina la schiariamo, le luci restano calde.
+                            .colorMultiply(Color(uiColor: s.scene.light.color.mix(.white, 0.45)))
+                    }
+                }
+                let r = ImageRenderer(content: v.frame(width: sz.width, height: sz.height).clipped())
+                r.scale = 6
+                if let png = r.uiImage?.pngData() { try? png.write(to: dir.appending(path: "\(fname)-\(sname).png")) }
+                await Task.yield()
+            }
+        }
+        report("Fatto\n\(dir.path)")
+        print("AD EVENT -> \(dir.path)")
+        try? "done".write(to: dir.appending(path: "done.txt"), atomically: true, encoding: .utf8)
+    }
+
+    // MARK: - Banner animato dell'App Store
+
+    /// `-adCut header`: il banner della pagina App Store, animato e in loop perfetto (16:9, 3840×2160, 30 fps).
+    /// Tutto il movimento è periodico sulla durata, così l'ultimo fotogramma si attacca al primo.
+    func runHeader(_ report: @escaping (String) -> Void) async {
+        let dir = URL.documentsDirectory.appending(path: "ad-header")
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let loop = 16.0
+        let n = Int(loop * fps)
+        let whale = animalByID["skywhale"].map { sp in (0..<4).map { AnimalArt.skyWhale(sp.look, frame: $0).image } } ?? []
+        let only = UserDefaults.standard.integer(forKey: "adFrame")
+        for f in 0..<n {
+            if only > 0 && f != only { continue }
+            if f % 30 == 0 { report("Banner \(f)/\(n)") ; await Task.yield() }
+            let v = HeaderFrame(t: Double(f) / fps, loop: loop, whale: whale)
+            let r = ImageRenderer(content: v.frame(width: 1920, height: 1080).clipped())
+            r.scale = 2
+            if let img = r.uiImage, let jpg = img.jpegData(compressionQuality: 0.95) {
+                try? jpg.write(to: dir.appending(path: String(format: "f%05d.jpg", f)))
+            }
+        }
+        report("Fatto\n\(dir.path)")
+        print("AD HEADER -> \(dir.path)")
+    }
 
     // MARK: - Post per la pagina Facebook
 
@@ -669,6 +1484,10 @@ private final class AdRender {
 
     /// `-adHabit gym`: la stessa demo con la palestra invece della lettura.
     private var gym: Bool { UserDefaults.standard.string(forKey: "adHabit") == "gym" }
+    /// `-adHabit takeout`: un'abitudine da smettere, con la domanda della sera e il dito su "No" (per i cartoni).
+    private var takeout: Bool { UserDefaults.standard.string(forKey: "adHabit") == "takeout" }
+    /// `-adNoCaption YES`: la demo senza le didascalie dei passi, da mettere nel telefono dei cartoni.
+    private var noCaption: Bool { UserDefaults.standard.bool(forKey: "adNoCaption") }
 
     private enum D {
         static let tapDone = 1.15, cardSwap = 1.4, tapPlant = 2.15, sheetIn = 2.4, tapCard = 3.25
@@ -677,7 +1496,7 @@ private final class AdRender {
     }
 
     func runDemo(show name: String, _ report: @escaping (String) -> Void) async {
-        let dir = URL.documentsDirectory.appending(path: "ad-demo-\(name)\(gym ? "-gym" : "")")
+        let dir = URL.documentsDirectory.appending(path: "ad-demo-\(name)\(gym ? "-gym" : takeout ? "-takeout" : "")\(noCaption ? "-clean" : "")")
         try? FileManager.default.removeItem(at: dir)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let show: Showcase = name == "aurora" ? .arctic : .magic
@@ -813,14 +1632,14 @@ private final class AdRender {
         let W = size.width, Hh = size.height
         ZStack(alignment: .top) {
             // Didascalia del passo, in alto.
-            Group {
+            if !noCaption { Group {
                 if t < D.cardSwap { stepCaption(gym ? "Worked out? Tap Done 💪" : "Read today? Tap Done 📖", t: t, from: 0.15) }
                 else if t < D.sheetOut { stepCaption("Every check-in = a seed 🌱", t: t, from: D.cardSwap) }
                 else if t < D.arrive { stepCaption("Plant it on your island ✨", t: t, from: D.sheetOut) }
                 else if t < D.cardIn { stepCaption("Animals move in 🦊", t: t, from: D.arrive) }
                 else { stepCaption("Each one has a name & a story 💛", t: t, from: D.cardIn) }
             }
-            .padding(.top, 62)
+            .padding(.top, 62) }
 
             // La casella accesa dove piantare.
             if t >= D.sheetOut && t < D.tapTile + 0.2 {
@@ -882,7 +1701,7 @@ private final class AdRender {
             }
 
             // Il dito.
-            ForEach([(D.tapDone, CGPoint(x: W - 70, y: Hh - 56)), (D.tapPlant, CGPoint(x: W / 2, y: Hh - 56)),
+            ForEach([(D.tapDone, takeout ? CGPoint(x: W / 2, y: Hh - 150) : CGPoint(x: W - 70, y: Hh - 56)), (D.tapPlant, CGPoint(x: W / 2, y: Hh - 56)),
                      (D.tapCard, CGPoint(x: W * 0.29, y: Hh - 175)), (D.tapTile, tileAt), (D.tapAnimal, animalAt)], id: \.0) { tap in
                 self.finger(t: t, at: tap.0, point: tap.1)
             }
@@ -932,7 +1751,32 @@ private final class AdRender {
         .position(point)
     }
 
-    private func questionCard(t: Double) -> some View {
+    @ViewBuilder private func questionCard(t: Double) -> some View {
+        if takeout { quitCard(t: t) } else { buildCard(t: t) }
+    }
+
+    /// La domanda della sera di un'abitudine da smettere, come in WorldView.mainAction.
+    private func quitCard(t: Double) -> some View {
+        let pressed = t >= D.tapDone && t < D.tapDone + 0.12
+        return Card {
+            VStack(spacing: 12) {
+                Text("Did you order takeout today?").font(.cozy(21, .bold)).foregroundStyle(Theme.ink).multilineTextAlignment(.center)
+                Text("No")
+                    .font(.cozy(17, .semibold)).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity).padding(.vertical, 16)
+                    .background(AccentFill().clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous)))
+                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(.white.opacity(0.75), lineWidth: 1.5))
+                    .shadow(color: Color(hex: 0x7A5CFF).opacity(0.35), radius: 12, y: 6)
+                    .scaleEffect(pressed ? 0.97 : 1)
+                Text("Yes")
+                    .font(.cozy(16, .semibold)).foregroundStyle(Theme.ink)
+                    .frame(maxWidth: .infinity).padding(.vertical, 15)
+                    .surface()
+            }
+        }
+    }
+
+    private func buildCard(t: Double) -> some View {
         let pressed = t >= D.tapDone && t < D.tapDone + 0.12
         return HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
@@ -957,7 +1801,7 @@ private final class AdRender {
         let p = spring((t - D.cardSwap) / 0.45)
         let pressed = t >= D.tapPlant && t < D.tapPlant + 0.12
         return VStack(spacing: 10) {
-            Text("Done! The island grows.").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink)
+            Text(takeout ? "A good day! The island grows." : "Done! The island grows.").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink)
                 .padding(.horizontal, 12).padding(.vertical, 6).surface(12)
             HStack(spacing: 8) {
                 Image(uiImage: Thumbs.seed).resizable().scaledToFit().frame(width: 20, height: 20)
@@ -1639,8 +2483,18 @@ private final class AdRender {
         answers += (75..<90).map { Double($0) + 0.4 }
         let base = baseHabit(id: "ad-gym", title: story.title, land: story.land, answers: answers)
         // Tre piante si piantano in diretta, dopo il ritorno.
-        let late = [79.2, 78.4, 77.6]
-        let h = await growthHabit(base, show: story.show, late: late)
+        // Una pianta sola si pianta in diretta dopo il ritorno, e si vede cadere da vicino.
+        // È un albero raro (si illumina d'oro), non un ciuffo d'erba nascosto dietro gli animali.
+        var h = await growthHabit(base, show: story.show)
+        // L'albero piantato in diretta: nella lettura l'ultimo, nella savana quello più davanti (niente lo copre).
+        let trees = h.placements.indices.filter { speciesByID[h.placements[$0].species]?.kind == .tree && h.placements[$0].id != heroID }
+        let pick = story.read ? trees.last : trees.max { (h.placements[$0].x + h.placements[$0].y) < (h.placements[$1].x + h.placements[$1].y) }
+        if let i = pick {
+            h.placements[i].at = at(77.5)
+            h.placements[i].rare = true
+            h.placements.sort { $0.at < $1.at }
+        }
+        let livePlant = h.placements.first { abs($0.at.timeIntervalSince(at(77.5))) < 60 }
 
         // Gli istanti dell'isola, in giorni.
         let stormStart = 72.9, stormLeave = 73.5, stormWorse = 74.3
@@ -1654,7 +2508,20 @@ private final class AdRender {
         calm.storm = 4
         calm.wither = 0.38
         calm.weather = .rain
-        let ids = calm.residents.map(\.id)
+        // Il coniglio Luna: resta per tutta la storia, anche nella tempesta.
+        let bunnyID = "ad-bunny"
+        var luna: Resident?
+        if bunny {
+            let ref = calm.residents.first { $0.species == "rabbit" }
+                ?? calm.residents.first { animalByID[$0.species]?.home == .ground } ?? calm.residents[0]
+            let r = Resident(id: bunnyID, species: "rabbit", name: "Luna", trait: ref.trait, arrived: at(40),
+                             homeID: ref.homeID, homeX: ref.homeX, homeY: ref.homeY, lure: ref.lure)
+            // L'unico coniglio dell'isola: così si capisce subito chi parla.
+            calm.residents.removeAll { $0.species == "rabbit" || $0.species == "blackrabbit" }
+            calm.residents.append(r)
+            luna = r
+        }
+        let ids = calm.residents.map(\.id).filter { $0 != bunnyID }
         let firstWave = Set(ids.enumerated().filter { $0.offset % 2 == 0 }.map(\.element))
         let gone = Set(ids.enumerated().filter { $0.offset % 5 != 0 }.map(\.element))
         var s1 = calm
@@ -1672,6 +2539,10 @@ private final class AdRender {
         for d in backDays + growDays {
             var w = states[d]!
             let here = Set(w.residents.map(\.id))
+            if let luna {
+                w.residents.removeAll { ($0.species == "rabbit" || $0.species == "blackrabbit") && $0.id != bunnyID }
+                if !here.contains(bunnyID) { w.residents.append(luna) }
+            }
             for (k, r) in back.enumerated() where !here.contains(r.id) {
                 var r = r
                 r.arrived = at(GymCut.comeback + 0.15 + Double(k) * 0.06)
@@ -1699,10 +2570,31 @@ private final class AdRender {
         let count = limit > 0 ? limit : Int(GymCut.total * fps)
         var shown = stormStart
         var calmed = false
+        var bunnyFocus: CGPoint?
+        // Quando la pianta in diretta compare (il giorno 77,6 dei growDays) e quando parte il seme.
+        let growSpan = GymCut.seedEnd - GymCut.backEnd - 0.4
+        let liveLand = GymCut.backEnd + 3.0 / Double(growDays.count) * growSpan
+        let liveDrop = liveLand - 0.75
+        let camIn = liveDrop - 0.8
+        let liveEl = livePlant.flatMap { lp in final.elements.first { $0.id == lp.id } }
+        let livePoint = liveEl.map { Iso.point($0.x, $0.y) }
+        let gymBase = (isle.camPos!, isle.camScale!)
+        var camStart: (CGPoint, CGFloat)?
+        var liveDropped = false
+        if livePoint != nil {
+            cue("sfx", liveDrop, ["file": "Sounds/seed-fall.m4a", "volume": 0.6])
+            cue("sfx", liveLand, ["file": "Sounds/seed-land.m4a", "volume": 0.6])
+            cue("sfx", liveLand + 0.55, ["file": "Sounds/seed-grow.m4a", "volume": 0.5])
+        }
+        var bunnyBase: (CGPoint, CGFloat)?
         cue("sfx", 0, ["file": "Sounds/rain-heavy.m4a", "volume": 0.8, "length": GymCut.calm + 0.4, "fade": 0.6])
         cue("sfx", 0, ["file": "Sounds/wind.m4a", "volume": 0.5, "length": GymCut.calm + 0.4, "fade": 0.6])
         cue("sfx", 0.25, ["file": "Sounds/thunder-1.m4a", "volume": 0.9, "length": 3.0, "fade": 0.8])
         cue("sfx", GymCut.leaveAt, ["file": "Sounds/leave.m4a", "volume": 0.8])
+        if bunny {
+            cue("sfx", 0.55, ["file": "Sounds/v-rabbit.m4a", "volume": 0.8])
+            cue("sfx", GymCut.calm + 1.6, ["file": "Sounds/v-rabbit.m4a", "volume": 0.8])
+        }
         cue("sfx", GymCut.worseAt, ["file": "Sounds/thunder-3.m4a", "volume": 0.9, "length": 2.4, "fade": 0.6])
         cue("sfx", GymCut.tap, ["file": "Sounds/done.m4a", "volume": 0.6])
         cue("sfx", GymCut.calm, ["file": "Sounds/rainbow.m4a", "volume": 0.7])
@@ -1732,11 +2624,6 @@ private final class AdRender {
                     calmed = true
                     isle.scene.forcedSky = .rainbow
                 }
-                // Le piante nuove che spuntano dopo il ritorno: un suono per ognuna.
-                for d in late where d > shown && d <= target {
-                    cue("sfx", t, ["file": "Sounds/seed-land.m4a", "volume": 0.55])
-                    cue("sfx", t + 0.15, ["file": "Sounds/seed-grow.m4a", "volume": 0.45])
-                }
                 shown = target
                 let w = states[target]!
                 clockTo(w)
@@ -1752,13 +2639,63 @@ private final class AdRender {
             } else {
                 zoom = 1.24 - 0.24 * ease((t - GymCut.backEnd) / 3.5)
             }
+            // Con il coniglio: la telecamera vicina a Luna finché c'è la tempesta, poi si allarga sull'isola.
+            var focus = CGPoint(x: 0.5, y: 0.52)
+            var zoomNow = zoom
+            var lunaAt: CGPoint?
+            let lunaNode = bunny ? findNode(isle.scene, AnimalNode.self, { $0.info.id == bunnyID }) : nil
+            if let n = lunaNode, livePoint == nil || t < camIn {
+                let p = n.parent.map { isle.scene.convert(n.position, from: $0) } ?? n.position
+                if bunnyFocus == nil { bunnyFocus = p; bunnyBase = (isle.camPos!, isle.camScale!) }
+                let Z = t < GymCut.calm ? 4.6 + 0.3 * ease(t / GymCut.calm)
+                    : t < GymCut.backEnd ? 4.9 - 3.2 * ease((t - GymCut.calm) / 2.5)
+                    : 1.7 - 0.7 * ease((t - GymCut.backEnd) / 3)
+                let (b, k0) = bunnyBase!
+                let f = bunnyFocus!
+                let w = min(1, (Z - 1) / 1.5)
+                // Luna un po' sotto il centro: sopra c'è il fumetto.
+                let target = CGPoint(x: f.x, y: f.y + 40 * k0 / Z)
+                isle.camPos = CGPoint(x: b.x + (target.x - b.x) * w, y: b.y + (target.y - b.y) * w)
+                isle.camScale = k0 / Z
+                zoomNow = 1
+                focus = CGPoint(x: 0.5, y: 0.5)
+            }
+            // Il seme che cade: la telecamera va sulla casella, poi si allarga sull'isola rinata.
+            if let lp = livePoint, t >= camIn {
+                if camStart == nil { camStart = (isle.camPos!, isle.camScale.map { gymBase.1 / $0 }.map { $0 > 1.01 ? $0 : zoom } ?? zoom) }
+                let (sp, z0) = camStart!
+                let outFrom = liveLand + 1.5
+                let wIn = ease((t - camIn) / 0.8)
+                let wOut = t < outFrom ? 0 : ease((t - outFrom) / (GymCut.seedEnd - outFrom))
+                let Z = (z0 + (3.8 - z0) * wIn) * (1 - wOut) + 1 * wOut
+                let mid = CGPoint(x: sp.x + (lp.x - sp.x) * wIn, y: sp.y + (lp.y - sp.y) * wIn)
+                isle.camPos = CGPoint(x: mid.x + (gymBase.0.x - mid.x) * wOut, y: mid.y + (gymBase.0.y - mid.y) * wOut)
+                isle.camScale = gymBase.1 / Z
+                zoomNow = 1
+                focus = CGPoint(x: 0.5, y: 0.5)
+            }
+            if t >= liveDrop && !liveDropped, let lp = livePlant {
+                liveDropped = true
+                isle.scene.playSeedDrop(at: TileKey(x: lp.x, y: lp.y), scale: 4.0, height: 260 * (isle.camScale ?? 1)) {}
+            }
             isle.clock += 1 / fps
             let img = render(&isle)
+            if let n = lunaNode {
+                let p = n.parent.map { isle.scene.convert(n.position, from: $0) } ?? n.position
+                let k = isle.scene.cam.xScale, c = isle.scene.cam.position
+                lunaAt = CGPoint(x: (p.x - c.x) / k + size.width / 2, y: size.height / 2 - (p.y + 8 - c.y) / k)
+            }
+            let liveFX = t >= camIn ? livePlant.map { onScreen(Iso.point(Double($0.x), Double($0.y)), isle.scene) } : nil
             let rain = t < GymCut.calm ? 1 : max(0, 1 - (t - GymCut.calm) / 0.5)
             // Due lampi, sugli stessi istanti dei tuoni.
             let flash = [0.25, GymCut.worseAt].map { s in t >= s ? max(0, 1 - (t - s) / 0.22) : 0 }.max() ?? 0
-            let frame = compose(isle.scene, img, t: t, zoom: zoom, focus: CGPoint(x: 0.5, y: 0.52),
-                                dim: t >= GymCut.seedEnd, dimFrom: GymCut.seedEnd, rain: rain, flash: flash) { gymOverlay(t: t) }
+            let frame = compose(isle.scene, img, t: t, zoom: zoomNow, focus: focus,
+                                dim: t >= GymCut.seedEnd, dimFrom: GymCut.seedEnd, rain: rain, flash: flash) {
+                ZStack {
+                    if let fx = liveFX { dropFX(t: t, land: liveLand, at: fx.0, scale: fx.1) }
+                    gymOverlay(t: t, lunaAt: lunaAt)
+                }
+            }
 
             autoreleasepool {
                 let r = ImageRenderer(content: frame.frame(width: size.width, height: size.height).clipped())
@@ -1778,31 +2715,105 @@ private final class AdRender {
         report("Fatto: \(count) fotogrammi\n\(dir.path)")
     }
 
-    @ViewBuilder private func gymOverlay(t: Double) -> some View {
+    /// Dove cade un punto della scena sullo schermo, con la telecamera di questo fotogramma (senza zoom dell'immagine).
+    private func onScreen(_ p: CGPoint, _ scene: WorldScene) -> (CGPoint, CGFloat) {
+        let k = scene.cam.xScale, c = scene.cam.position
+        return (CGPoint(x: (p.x - c.x) / k + size.width / 2, y: size.height / 2 - (p.y - c.y) / k), 1 / k)
+    }
+
+    /// Il seme che arriva, come nella demo: la casella si accende prima, poi un lampo di scintille quando tocca terra.
+    @ViewBuilder private func dropFX(t: Double, land: Double, at p: CGPoint, scale: CGFloat) -> some View {
+        if t >= land - 1.3 && t < land + 0.15 {
+            let pulse = 0.55 + 0.45 * sin((t - land) * 8)
+            Diamond()
+                .stroke(.white.opacity(0.95), lineWidth: 3)
+                .background(Diamond().fill(.white.opacity(0.35 * pulse)))
+                .frame(width: 64 * scale, height: 32 * scale)
+                .shadow(color: Theme.gold.opacity(0.8), radius: 10)
+                .opacity(min(1, (t - land + 1.3) / 0.25))
+                .position(p)
+        }
+        if t >= land && t < land + 1.1 {
+            sparkles(t: (t - land) / 1.1 * 1.0).scaleEffect(1.6).position(x: p.x, y: p.y - 10)
+        }
+    }
+
+    /// Un nodo della scena, cercato in profondità.
+    private func findNode<N: SKNode>(_ root: SKNode, _ type: N.Type, _ ok: (N) -> Bool) -> N? {
+        for c in root.children {
+            if let n = c as? N, ok(n) { return n }
+            if let n = findNode(c, type, ok) { return n }
+        }
+        return nil
+    }
+
+    /// I giorni senza l'abitudine che corrono sotto l'aggancio fisso: 1, 2… 7.
+    private func skipCounter(t: Double) -> some View {
+        let n = 1 + Int(6 * min(1, t / (GymCut.hookEnd - 0.3)))
+        return VStack(spacing: 0) {
+            Text("DAY \(n)")
+                .font(.system(size: 60, weight: .black, design: .rounded)).monospacedDigit()
+                .foregroundStyle(.white)
+                .shadow(color: Color(hex: 0x0B1A2A, opacity: 0.55), radius: 0, y: 3)
+            Text(story.read ? "no reading ❌" : "no gym ❌")
+                .font(.system(size: 22, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                .shadow(color: Color(hex: 0x0B1A2A, opacity: 0.55), radius: 0, y: 2)
+        }
+    }
+
+    @ViewBuilder private func gymOverlay(t: Double, lunaAt: CGPoint? = nil) -> some View {
+        ZStack(alignment: .top) {
+            // L'aggancio fisso in alto (format Tipple): resta fino alla chiusura.
+            if pin && t < GymCut.seedEnd {
+                headline(story.hook, size: 29).padding(.top, 84).padding(.horizontal, 16)
+                if t < GymCut.hookEnd { skipCounter(t: t).padding(.top, 196) }
+            }
+            // Luna che parla, sopra la sua testa.
+            if let p = lunaAt, t >= 0.5, t < GymCut.cardIn - 0.05 {
+                bubble(t: t, from: 0.5)
+                    .position(x: min(max(p.x, 125), size.width - 125), y: max(p.y - 115, 160))
+            }
+            if let p = lunaAt, t < GymCut.backEnd {
+                Text("🐰 Luna")
+                    .font(.system(size: 15, weight: .heavy, design: .rounded)).foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Capsule().fill(.white))
+                    .shadow(color: Color(hex: 0x10202A, opacity: 0.25), radius: 8, y: 3)
+                    .position(x: p.x, y: p.y + 34)
+                    .opacity(min(1, t / 0.3) * (1 - ease((t - GymCut.backEnd + 0.5) / 0.5)))
+            }
+            Group { gymSteps(t: t) }.padding(.top, pin && t < GymCut.seedEnd ? 150 : 0)
+        }
+        .frame(width: size.width, height: size.height, alignment: .top)
+    }
+
+    @ViewBuilder private func gymSteps(t: Double) -> some View {
         ZStack(alignment: .top) {
             if t < GymCut.hookEnd {
                 // L'aggancio è già lì al primo fotogramma: niente dissolvenza. Senza, se c'è una reazione davanti.
-                if !clean {
+                if !clean && !noCaption {
                     headline(story.hook, size: story.custom ? 33 : 29)
                         .padding(.top, story.custom ? 96 : 104)
                         .padding(.horizontal, 16)
                 }
             } else if t < GymCut.calm {
-                caption("They actually leave. 💔", t: t, from: GymCut.hookEnd)
-                if t >= GymCut.hookEnd + 0.4 && t < GymCut.cardIn - 0.05 {
-                    bubble(t: t, from: GymCut.hookEnd + 0.4).padding(.top, 400)
+                if !noCaption && !pin { caption("They actually leave. 💔", t: t, from: GymCut.hookEnd) }
+                if !bunny && t >= GymCut.hookEnd + 0.4 && t < GymCut.cardIn - 0.05 {
+                    bubble(t: t, from: GymCut.hookEnd + 0.4).padding(.top, pin ? 250 : 400)
                 }
                 doneCard(t: t, cardIn: GymCut.cardIn, tap: GymCut.tap, cardOut: GymCut.cardOut,
                          icon: story.icon, title: story.title, sub: "Today")
             } else if t < GymCut.backEnd {
-                caption(story.calm, t: t, from: GymCut.calm)
+                if !noCaption && !pin { caption(story.calm, t: t, from: GymCut.calm) }
                 if t < GymCut.cardOut + 0.4 {
                     doneCard(t: t, cardIn: GymCut.cardIn, tap: GymCut.tap, cardOut: GymCut.cardOut,
                              icon: story.icon, title: story.title, sub: "Today")
                 }
-                if t >= GymCut.calm + 1.6 { toast(story.back, t: t, from: GymCut.calm + 1.6).padding(.top, 430) }
+                if t >= GymCut.calm + 1.6 {
+                    toast(bunny ? "🐰 Luna stayed! 💛" : story.back, t: t, from: GymCut.calm + 1.6).padding(.top, pin ? 280 : 430)
+                }
             } else if t < GymCut.seedEnd {
-                caption(story.seed, t: t, from: GymCut.backEnd)
+                if !noCaption && !pin { caption(story.seed, t: t, from: GymCut.backEnd) }
             } else {
                 endCard(t: t, from: GymCut.seedEnd)
             }
@@ -1913,15 +2924,24 @@ private final class AdRender {
 
     @ViewBuilder private func overlay(t: Double, day: Int) -> some View {
         ZStack(alignment: .top) {
+            if let h = runHook, t >= Cut.holdEnd, t < (runDays == nil ? Cut.stormEnd : Cut.animalsEnd) {
+                headline(h, size: 29).padding(.top, 96)
+            }
             if t < Cut.holdEnd {
                 hook(t: t, day: day)
+            } else if runDays != nil && t >= Cut.animalsEnd {
+                endCard(t: t, from: Cut.animalsEnd)
             } else if t < Cut.doneEnd {
                 if !clean { caption("Read today →\nplant a seed 🌱", t: t, from: Cut.holdEnd) }
-                doneCard(t: t)
-                if t >= Cut.toastIn { toast("✨ Rare golden cherry!", t: t, from: Cut.toastIn).padding(.top, 395) }
+                doneCard(t: t, sub: "Day \((runDays ?? 60) + 1)")
+                if t >= Cut.toastIn && (runDays == nil || t < Cut.welcome) {
+                    toast(runDays == nil ? "✨ Rare golden cherry!" : "✨ Rare White cherry!", t: t, from: Cut.toastIn).padding(.top, 395)
+                }
+                if runDays != nil && t >= Cut.welcome { guestCard(t: t) }
             } else if t < Cut.animalsEnd {
                 if !clean { caption("Your plants bring\nanimals to life 🦊", t: t, from: Cut.doneEnd) }
-                if t >= Cut.doneEnd + 1.4 { toast("🦌 New neighbors moved in!", t: t, from: Cut.doneEnd + 1.4).padding(.top, 420) }
+                if runDays != nil { guestCard(t: t) }
+                else if t >= Cut.doneEnd + 1.4 { toast("🦌 New neighbors moved in!", t: t, from: Cut.doneEnd + 1.4).padding(.top, 420) }
             } else if t < Cut.stormEnd {
                 if !clean { caption("Skip your reading…\nstorms roll in ⛈️", t: t, from: Cut.animalsEnd) }
                 if t >= Cut.animalsEnd + 0.9 { bubble(t: t, from: Cut.animalsEnd + 0.9).padding(.top, 330) }
@@ -1932,6 +2952,46 @@ private final class AdRender {
             }
         }
         .frame(width: size.width, height: size.height, alignment: .top)
+    }
+
+    /// La scheda di benvenuto dell'app (WelcomeCard): chi è arrivato e quale pianta l'ha attirato.
+    private func guestCard(t: Double) -> some View {
+        let sp = animalByID["whitedeer"]!
+        let lure = Lure(species: "cherry", rare: true, evolved: false, mature: false, day: (runDays ?? 21) + 1)
+        let p = spring((t - Cut.welcome) / 0.55)
+        // A metà schermo, non in fondo: nei Reels e nelle Storie l'ultimo terzo è coperto da didascalia e pulsante.
+        return VStack {
+            Card {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 14) {
+                        Image(uiImage: Thumbs.animal(sp, known: true)).resizable().scaledToFit()
+                            .padding(8).frame(width: 70, height: 70)
+                            .background(Theme.rarity(.rare).opacity(0.2), in: Circle())
+                            .scaleEffect(0.4 + 0.6 * p)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(Lf(sp.feminine ? "È arrivata %@!" : "È arrivato %@!", "Snow"))
+                                .font(.cozy(22, .bold)).foregroundStyle(Theme.ink)
+                            Text(Lf(sp.feminine ? "Una %@, attirata %@." : "Un %@, attirato %@.", sp.name, lure.text))
+                                .font(.cozy(15, .semibold)).foregroundStyle(Theme.ink.opacity(0.75))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "leaf.fill").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.green)
+                            .frame(width: 26, height: 26).background(Theme.green.opacity(0.15), in: Circle())
+                        Text(L("Ogni pianta attira certi animali. Nel Sentiero vedi quali.")).font(.cozy(14)).foregroundStyle(Theme.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 14)
+            .offset(y: (1 - p) * 300)
+            .opacity(min(1, (t - Cut.welcome) / 0.15))
+            Spacer()
+        }
+        .padding(.top, 276)
+        .frame(width: size.width, height: size.height)
     }
 
     private func headline(_ s: String, size: CGFloat) -> some View {
@@ -1953,12 +3013,18 @@ private final class AdRender {
             .padding(.horizontal, 20)
     }
 
+    /// `-adHook "riga 1|riga 2"` sul timelapse della lettura: un titolo in prima persona, fisso in alto fino alla chiusura
+    /// (formato "What 3 sober nights did to my fox's camp" di Tipple). Va con `-adClean YES`, che toglie le didascalie dei passi.
+    private var runHook: String? {
+        UserDefaults.standard.string(forKey: "adHook")?.replacingOccurrences(of: "|", with: "\n")
+    }
+
     /// I primi tre secondi: la domanda e il contatore che corre.
     private func hook(t: Double, day: Int) -> some View {
         let done = t >= Cut.growEnd
         let beat = done ? spring((t - Cut.growEnd) / 0.5) : 0
         return VStack(spacing: 6) {
-            if !clean { headline("60 days of reading,\nvisualized 📚", size: 31) }
+            if let h = runHook { headline(h, size: 29) } else if !clean { headline("60 days of reading,\nvisualized 📚", size: 31) }
             Text("DAY \(day)")
                 .font(.system(size: 64, weight: .black, design: .rounded))
                 .monospacedDigit()
@@ -1969,7 +3035,7 @@ private final class AdRender {
                 .shadow(color: done ? Theme.gold.opacity(0.7) : .clear, radius: 18)
                 .scaleEffect(1 + 0.18 * beat * (1 - min(1, (t - Cut.growEnd) / 1)))
         }
-        .padding(.top, clean ? 120 : 96)
+        .padding(.top, clean && runHook == nil ? 120 : 96)
     }
 
     /// La card dell'abitudine con il bottone "Done": entra, viene toccata, esce.
@@ -2116,6 +3182,162 @@ private struct Diamond: Shape {
         p.addLine(to: CGPoint(x: r.minX, y: r.midY))
         p.closeSubpath()
         return p
+    }
+}
+#endif
+
+
+#if DEBUG
+// MARK: - Il fotogramma del banner
+
+/// Il cielo viola del banner dell'App Store: aurora che ondeggia, stelle che brillano, la luna, il logo,
+/// la Balena del cielo che attraversa e una stella cadente. `t` va da 0 a `loop` e torna uguale.
+private struct HeaderFrame: View {
+    let t: Double
+    let loop: Double
+    let whale: [UIImage]
+
+    /// Una fase che fa `k` giri interi nel loop: ogni seno costruito così si richiude.
+    private func ph(_ k: Double) -> Double { 2 * .pi * k * t / loop }
+
+    private struct Dot { let x, y, r, k, o: Double; let warm: Bool }
+    private static let dots: [Dot] = (0..<95).map { i in
+        var g = RNG("hdr\(i)")
+        let y: Double = g.range(0.02, 0.98)
+        return Dot(x: g.range(0.01, 0.99), y: y, r: g.range(0.9, 2.6) * (y < 0.6 ? 1 : 0.8), k: Double(Int(g.range(2, 9))), o: g.range(0, 6.28), warm: g.range(0, 1) < 0.7)
+    }
+
+    var body: some View {
+        ZStack {
+            LinearGradient(stops: [.init(color: Color(hex: 0x1E1740), location: 0), .init(color: Color(hex: 0x33265A), location: 0.38),
+                                   .init(color: Color(hex: 0x4A3160), location: 0.7), .init(color: Color(hex: 0x5E3D63), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+            Canvas { ctx, size in aurora(ctx, size) }.blendMode(.screen)
+            Canvas { ctx, size in stars(ctx, size) }
+            Canvas { ctx, size in shooting(ctx, size) }
+            whaleLayer
+            moon
+            logo
+        }
+        .frame(width: 1920, height: 1080)
+    }
+
+    private func aurora(_ ctx: GraphicsContext, _ size: CGSize) {
+        var ctx = ctx
+        ctx.addFilter(.blur(radius: 30))
+        let bands: [(UInt32, Double, Double, Double, Double)] = [
+            (0x5FE8C8, 0.17, 0.20, 1, 0.0), (0x58C8E8, 0.23, 0.17, -1, 1.9), (0xA98CFF, 0.30, 0.16, 1, 3.6), (0x7A6BE0, 0.36, 0.12, -1, 5.0),
+        ]
+        for (hex, baseY, depthY, dir, off) in bands {
+            let base = size.height * baseY, depth = size.height * depthY
+            var top: [CGPoint] = []
+            for k in 0...64 {
+                let u = Double(k) / 64
+                let y = base + sin(u * 6.5 + dir * ph(1) + off) * size.height * 0.07
+                    + sin(u * 15 - dir * ph(2) + off * 2) * size.height * 0.026
+                    + sin(u * 3 + ph(1) * 0.0 + off) * size.height * 0.02
+                top.append(CGPoint(x: size.width * (u * 1.1 - 0.05), y: y))
+            }
+            var p = Path()
+            p.move(to: top[0])
+            for q in top.dropFirst() { p.addLine(to: q) }
+            for q in top.reversed() {
+                let u = q.x / size.width
+                p.addLine(to: CGPoint(x: q.x, y: q.y + depth * (0.72 + 0.28 * sin(u * 23 + dir * ph(3) + off))))
+            }
+            p.closeSubpath()
+            let c = Color(hex: hex)
+            let a = 0.52 + 0.18 * sin(ph(2) + off)
+            ctx.fill(p, with: .linearGradient(Gradient(stops: [.init(color: c.opacity(0), location: 0), .init(color: c.opacity(a), location: 0.22),
+                                                               .init(color: c.opacity(a * 0.45), location: 0.6), .init(color: c.opacity(0), location: 1)]),
+                                             startPoint: CGPoint(x: 0, y: base - size.height * 0.06), endPoint: CGPoint(x: 0, y: base + depth)))
+        }
+        // I raggi verticali che danno all'aurora l'aria di una tenda.
+        var rays = ctx
+        rays.addFilter(.blur(radius: 10))
+        for i in 0..<26 {
+            var g = RNG("ray\(i)")
+            let x0: Double = g.range(0, 1), w: Double = g.range(10, 34), k = Double(Int(g.range(1, 4))), o: Double = g.range(0, 6.28)
+            let x = size.width * (x0 + 0.012 * sin(ph(1) + o))
+            let a = 0.07 + 0.08 * (0.5 + 0.5 * sin(ph(k) + o))
+            let r = CGRect(x: x, y: size.height * 0.13, width: w, height: size.height * 0.3)
+            rays.fill(Path(r), with: .linearGradient(Gradient(colors: [Color(hex: 0x8FF5DA).opacity(0), Color(hex: 0x8FF5DA).opacity(a), Color(hex: 0xB9A2FF).opacity(0)]),
+                                                     startPoint: CGPoint(x: 0, y: r.minY), endPoint: CGPoint(x: 0, y: r.maxY)))
+        }
+    }
+
+    private func stars(_ ctx: GraphicsContext, _ size: CGSize) {
+        for d in Self.dots {
+            let a = 0.35 + 0.65 * (0.5 + 0.5 * sin(ph(d.k) + d.o))
+            let c = d.warm ? Color(hex: 0xFFE2B0) : Color(hex: 0xFFF6E6)
+            let p = CGPoint(x: d.x * size.width, y: d.y * size.height)
+            let halo = d.r * 3.4
+            ctx.fill(Path(ellipseIn: CGRect(x: p.x - halo, y: p.y - halo, width: halo * 2, height: halo * 2)), with: .color(c.opacity(0.08 * a)))
+            ctx.fill(Path(ellipseIn: CGRect(x: p.x - d.r, y: p.y - d.r, width: d.r * 2, height: d.r * 2)), with: .color(c.opacity(a)))
+        }
+    }
+
+    /// Una stella cadente a metà loop, lontana dal logo.
+    private func shooting(_ ctx: GraphicsContext, _ size: CGSize) {
+        let u = (t - loop * 0.62) / 0.9
+        guard u > 0, u < 1 else { return }
+        let from = CGPoint(x: size.width * 0.20, y: size.height * 0.10), to = CGPoint(x: size.width * 0.36, y: size.height * 0.30)
+        let head = CGPoint(x: from.x + (to.x - from.x) * u, y: from.y + (to.y - from.y) * u)
+        let tailU = max(0, u - 0.28)
+        let tail = CGPoint(x: from.x + (to.x - from.x) * tailU, y: from.y + (to.y - from.y) * tailU)
+        var p = Path(); p.move(to: tail); p.addLine(to: head)
+        let a = sin(u * .pi)
+        ctx.stroke(p, with: .linearGradient(Gradient(colors: [Color(hex: 0xFFF2D9).opacity(0), Color(hex: 0xFFF2D9).opacity(a)]), startPoint: tail, endPoint: head),
+                   style: StrokeStyle(lineWidth: 4, lineCap: .round))
+        ctx.fill(Path(ellipseIn: CGRect(x: head.x - 5, y: head.y - 5, width: 10, height: 10)), with: .color(Color(hex: 0xFFF6E6).opacity(a)))
+    }
+
+    /// La Balena del cielo attraversa da sinistra a destra, bassa, una volta per loop: entra ed esce fuori campo.
+    @ViewBuilder private var whaleLayer: some View {
+        if !whale.isEmpty {
+            let u = t / loop
+            let x = 1920 * (-0.16 + 1.32 * u)
+            let y = 1080 * 0.70 + sin(ph(3)) * 22
+            let frame = whale[Int(t * 5) % whale.count]
+            Image(uiImage: frame)
+                .resizable().interpolation(.high)
+                .frame(width: 430, height: 430 * frame.size.height / max(1, frame.size.width))
+                .rotationEffect(.degrees(sin(ph(3) + 1.2) * 3))
+                .shadow(color: Color(hex: 0xB9A2FF, opacity: 0.5), radius: 30)
+                .opacity(0.92)
+                .position(x: x, y: y)
+        }
+    }
+
+    private var moon: some View {
+        let glow = 0.5 + 0.5 * sin(ph(2))
+        return ZStack {
+            Circle().fill(RadialGradient(colors: [Color(hex: 0xFFD98A, opacity: 0.38 + 0.10 * glow), Color(hex: 0xFFD98A, opacity: 0)], center: .center, startRadius: 4, endRadius: 150))
+                .frame(width: 300, height: 300)
+            // Falce: un disco chiaro con un morso del colore del cielo.
+            Circle().fill(LinearGradient(colors: [Color(hex: 0xFFF0C4), Color(hex: 0xFFC978)], startPoint: .top, endPoint: .bottom))
+                .frame(width: 84, height: 84)
+                .mask {
+                    ZStack {
+                        Rectangle().fill(.white)
+                        Circle().fill(.black).frame(width: 78, height: 78).offset(x: 24, y: -14)
+                    }
+                    .compositingGroup().luminanceToAlpha()
+                }
+        }
+        .position(x: 1920 * 0.77, y: 1080 * 0.30 + sin(ph(1)) * 6)
+    }
+
+    private var logo: some View {
+        let bob = sin(ph(2)) * 7
+        return HStack(spacing: 22) {
+            IsleMark(size: 150).offset(y: bob)
+            Text("Isle")
+                .font(.system(size: 132, weight: .heavy, design: .rounded))
+                .foregroundStyle(LinearGradient(colors: [.white, Color(hex: 0xFFEBC8)], startPoint: .top, endPoint: .bottom))
+        }
+        .shadow(color: Color(hex: 0x0B0820, opacity: 0.45), radius: 22, y: 8)
+        .position(x: 1920 * 0.50, y: 1080 * 0.34)
     }
 }
 #endif

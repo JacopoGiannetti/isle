@@ -137,7 +137,7 @@ private struct SeedTile: View {
             return left == 1 ? L("Si sblocca domani") : Lf("Si sblocca tra %d giorni", left)
         case .challenge(let d, let text, _):
             let t = L(text)
-            return day < d ? Lf("Dal giorno %d: %@", d, t) : t
+            return day < d ? Lf("Dal giorno %d · sfida: %@", d, t) : Lf("Sfida: %@", t)
         }
     }
 }

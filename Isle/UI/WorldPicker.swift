@@ -68,7 +68,9 @@ struct WorldPicker: View {
                 // Non `LazyHStack`: creerebbe e butterebbe una vista SpriteKit a ogni pagina, e lo scorrere scatterebbe.
                 // Le pagine restano tutte, ferme tranne quella che si vede, e misurano esattamente lo schermo.
                 HStack(spacing: 0) {
-                    ForEach(lands) { land in
+                    // L'identità è il mondo stesso, non il suo nome: `scrollPosition(id:)` legge quella del ForEach,
+                    // e con una stringa non combaciava mai con `page` (scorrendo col dito i puntini restavano fermi).
+                    ForEach(lands, id: \.self) { land in
                         backdrop(land).frame(width: size.width, height: size.height).id(land)
                     }
                 }
@@ -213,7 +215,7 @@ final class WorldPreviews {
 }
 
 /// L'isola d'esempio col suo cielo, a tutto schermo.
-private struct PreviewIsle: View {
+struct PreviewIsle: View {
     let scene: WorldScene
     /// La pagina che si vede: le altre restano ferme sul loro ultimo fotogramma.
     let active: Bool

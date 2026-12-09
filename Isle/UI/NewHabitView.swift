@@ -81,13 +81,16 @@ struct NewHabitView: View {
             .accessibilityLabel(step == 0 ? L("Chiudi") : L("Indietro"))
             .opacity(step == 0 && onCancel == nil ? 0 : 1)
             Spacer()
+            // Nella scelta del mondo i puntini dei passi non si mostrano: sembravano le pagine delle isole,
+            // che hanno i loro puntini in basso tra le frecce. Compaiono dal passo dopo.
             HStack(spacing: 6) {
                 ForEach(0..<steps, id: \.self) { i in
-                    Capsule().fill(i <= step ? Theme.violet : stepKind == .habitat ? .white.opacity(0.45) : Theme.track)
+                    Capsule().fill(i <= step ? Theme.violet : Theme.track)
                         .frame(width: i == step ? 22 : 8, height: 8)
                 }
             }
             .animation(.spring(duration: 0.4), value: step)
+            .opacity(stepKind == .habitat ? 0 : 1)
             Spacer()
             Color.clear.frame(width: 46, height: 46)
         }

@@ -23,7 +23,8 @@ let cues = (json["cues"] as! [[String: Any]]).map {
 // MARK: video muto
 
 func writeVideo() async throws {
-    let w = 1080, h = 1920
+    // Misura: 1080×1920, oppure quella passata dopo l'uscita (per il video di anteprima: 886 1920).
+    let w = args.count > 4 ? Int(args[3])! : 1080, h = args.count > 4 ? Int(args[4])! : 1920
     let writer = try AVAssetWriter(outputURL: tmpVideo, fileType: .mov)
     let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
         AVVideoCodecKey: AVVideoCodecType.h264,

@@ -58,7 +58,7 @@ let prehistoricSpecies: [Species] = [
             unlock: .day(40), emits: Conds(water: 5, shelter: 1, magic: 1), slots: 13,
             blurb: "Acqua che corre tra i sassi. Qualcuno ci pesca con pazienza."),
     Species(id: "stonearch", name: "Arco di pietra", rareName: nil, kind: .prop, rarity: .rare, phase: 3,
-            unlock: .challenge(day: 14, text: "Una sorgente calda con 3 triceratopi", test: { $0.count("hotspring") >= 1 && $0.animals("triceratops") >= 3 }),
+            unlock: .challenge(day: 14, text: "3 triceratopi: pianta 3 sorgenti calde", test: { $0.animals("triceratops") >= 3 }),
             emits: Conds(shelter: 1.5, magic: 0.5), slots: 8,
             blurb: "Il vento l'ha scolpito in un milione di anni. Ci si passa sotto di corsa."),
     // Vulcano
