@@ -226,15 +226,14 @@ final class Ambience {
     }
 }
 
-/// I mondi che non hanno ancora musica e sottofondo propri prendono in prestito quelli del mondo più vicino:
-/// il Villaggio suona come la Fattoria, il Villaggio di Babbo Natale come le Terre dei ghiacci.
+/// I due villaggi hanno la loro musica, ma non ancora un sottofondo proprio (uccelli, vento, grilli):
+/// il Villaggio prende quello della Fattoria, il Villaggio di Babbo Natale quello delle Terre dei ghiacci.
 enum Sound {
     private static let borrowed = ["village": "farm", "santa": "arctic"]
 
-    /// Il nome del file da aprire per un brano ("village") o un sottofondo ("bed-village-day").
+    /// Il nome del file da aprire: i brani restano i loro, i sottofondi ("bed-village-day") passano al mondo vicino.
     static func file(_ name: String) -> String {
         for (land, from) in borrowed {
-            if name == land { return from }
             if name.hasPrefix("bed-\(land)-") { return name.replacingOccurrences(of: "bed-\(land)-", with: "bed-\(from)-") }
         }
         return name
