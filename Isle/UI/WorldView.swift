@@ -194,7 +194,7 @@ struct WorldView: View {
                 case .seeds: SeedPicker(controller: c) { sheet = nil }
                 case .diary: DiaryView(controller: c) { sel in sheet = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { c.focus(sel) } }
                 case .path: PathView(controller: c)
-                case .calendar: if let h = habit { HabitCalendar(habit: h) }
+                case .calendar: if let h = habit { HabitCalendar(habit: h, world: c.world) }
                 case .guide:
                     NavigationStack {
                         GuideView().toolbar {

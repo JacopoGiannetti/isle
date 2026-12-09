@@ -1,52 +1,53 @@
 import SwiftUI
 
-/// Lo storico, un mese alla volta come le pagine di un diario: si apre sul mese in corso
-/// e si sfoglia all'indietro trascinando verso destra, come un calendario vero.
+/// Il calendario dell'isola: sopra il cielo del suo mondo, una cartolina con l'isola e i tuoi numeri,
+/// i traguardi da collezionare come timbri, e il mese dove ogni giorno mostra quello che hai piantato.
 struct HabitCalendar: View {
     let habit: Habit
+    let world: World
     /// Il mese che stai guardando, come posizione in `Log.months` (dal primo al mese in corso).
     @State private var page: Int?
     /// Da che parte entra il mese nuovo: avanti nel tempo da destra, indietro da sinistra.
     @State private var forward = true
+    @State private var photo: UIImage?
+
+    private var zone: Double { Double(habit.land.phase(for: world.pathDay).index - 1) }
 
     var body: some View {
         let log = Log(habit)
         let months = log.months
         let index = min(page ?? months.count - 1, months.count - 1)
+        let dark = PathBackdrop.isDark(zone)
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                header
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("Calendario")).font(.cozy(24, .bold)).foregroundStyle(dark ? .white : Theme.ink)
+                    Text(habit.title + L(" · ") + habit.rhythm.label).font(.cozy(14, .semibold))
+                        .foregroundStyle(dark ? Color.white.opacity(0.8) : Theme.deep).lineLimit(1)
+                }
+                .shadow(color: .black.opacity(dark ? 0.3 : 0), radius: 4, y: 1)
+                Postcard(photo: photo, day: world.pathDay, log: log, weekly: habit.rhythm.isWeekly)
+                Trophies(list: log.trophies(world), dark: dark)
                 if let month = months[safe: index] {
                     monthCard(month, index: index, of: months.count, log)
-                    summary(month, log)
                 }
             }
             .padding(.horizontal, 18)
-            .padding(.top, 24)
-            .padding(.bottom, 30)
+            .padding(.top, 22)
+            .padding(.bottom, 34)
         }
-    }
-
-    // MARK: intestazione
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(L("Calendario")).font(.book(30, .bold)).foregroundStyle(Theme.ink)
-            HStack(spacing: 8) {
-                Text(habit.title).font(.cozy(15, .semibold)).foregroundStyle(Theme.ink.opacity(0.75)).lineLimit(1)
-                Chip(text: habit.rhythm.label, color: Theme.green)
-            }
-        }
+        .background { PathBackdrop(land: habit.land, zone: zone, fps: 12).ignoresSafeArea() }
+        .task { if photo == nil { photo = Thumbs.isle(world) } }
     }
 
     // MARK: il mese
 
     private func monthCard(_ start: Date, index: Int, of count: Int, _ log: Log) -> some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             HStack(spacing: 10) {
                 arrow("chevron.left", enabled: index > 0, label: L("Mese precedente")) { go(index - 1, count) }
                 Spacer(minLength: 0)
-                VStack(spacing: 1) {
+                VStack(spacing: 0) {
                     Text(Log.monthName(start)).font(.book(22, .bold)).foregroundStyle(Theme.ink)
                     Text(Log.year(start)).font(.cozy(12, .semibold)).foregroundStyle(Theme.muted)
                 }
@@ -57,11 +58,11 @@ struct HabitCalendar: View {
                 .id(start)
                 .transition(.asymmetric(insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
                                         removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
-            legend(log)
+            tally(start, log)
         }
         .padding(16)
-        .background(card)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .glass(26, tint: 0.9)
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .contentShape(Rectangle())
         .highPriorityGesture(
             DragGesture(minimumDistance: 24).onEnded { g in
@@ -80,13 +81,12 @@ struct HabitCalendar: View {
     }
 
     private func arrow(_ icon: String, enabled: Bool, label: String, action: @escaping () -> Void) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
-        return Button(action: action) {
+        Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 15, weight: .bold))
+                .font(.system(size: 14, weight: .bold))
                 .foregroundStyle(Theme.ink.opacity(enabled ? 0.7 : 0.18))
-                .frame(width: 40, height: 40)
-                .background(shape.fill(Theme.track.opacity(enabled ? 0.8 : 0.4)))
+                .frame(width: 38, height: 38)
+                .background(Circle().fill(Theme.track.opacity(enabled ? 0.8 : 0.4)))
         }
         .buttonStyle(PressStyle())
         .disabled(!enabled)
@@ -96,22 +96,20 @@ struct HabitCalendar: View {
     private func grid(_ start: Date, _ log: Log) -> some View {
         let rows = log.rows(start)
         let weekly = habit.rhythm.isWeekly
-        return VStack(spacing: 6) {
-            HStack(spacing: 6) {
+        return VStack(spacing: 5) {
+            HStack(spacing: 5) {
                 ForEach(Array(Log.weekdays.enumerated()), id: \.offset) { _, s in
-                    Text(s).font(.cozy(11, .bold))
-                        .foregroundStyle(Theme.muted)
-                        .frame(maxWidth: .infinity)
+                    Text(s).font(.cozy(10.5, .bold)).tracking(0.6).foregroundStyle(Theme.muted).frame(maxWidth: .infinity)
                 }
-                if weekly { Color.clear.frame(width: 38, height: 1) }
+                if weekly { Color.clear.frame(width: 36, height: 1) }
             }
             .padding(.bottom, 2)
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     ForEach(Array(row.enumerated()), id: \.offset) { _, day in
                         DayCell(day: day, start: start, mark: day.map(log.mark) ?? .none,
-                                count: day.map { log.good[$0] ?? 0 } ?? 0, perDay: perDayTarget,
-                                before: day.map { $0 < log.first } ?? false)
+                                planted: day.flatMap { log.planted[$0] }, count: day.map { log.good[$0] ?? 0 } ?? 0,
+                                perDay: perDayTarget, before: day.map { $0 < log.first } ?? false)
                     }
                     if weekly { weekCount(row, log) }
                 }
@@ -132,79 +130,186 @@ struct HabitCalendar: View {
         return Group {
             if let n {
                 Text("\(n)/\(target)")
-                    .font(.cozy(11.5, .bold))
+                    .font(.cozy(11, .bold))
                     .monospacedDigit()
                     .foregroundStyle(full ? .white : Theme.ink.opacity(0.6))
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, 5)
                     .padding(.vertical, 4)
                     .background(Capsule().fill(full ? AnyShapeStyle(Theme.green.gradient) : AnyShapeStyle(Theme.track)))
             } else {
                 Color.clear
             }
         }
-        .frame(width: 38)
+        .frame(width: 36)
     }
 
-    private func legend(_ log: Log) -> some View {
-        HStack(spacing: 14) {
-            ForEach(log.legend, id: \.0) { mark, label in
-                HStack(spacing: 6) {
-                    RoundedRectangle(cornerRadius: 3.5, style: .continuous).fill(mark.style).frame(width: 12, height: 12)
-                    Text(label).font(.cozy(12, .semibold)).foregroundStyle(Theme.muted).lineLimit(1)
-                }
-            }
-        }
-        .minimumScaleFactor(0.8)
-        .frame(maxWidth: .infinity)
-    }
-
-    // MARK: i numeri
-
-    /// Cosa è successo nel mese mostrato, con gli stessi colori dei giorni, e il totale da sempre.
-    private func summary(_ month: Date, _ log: Log) -> some View {
+    /// Com'è andato il mese, in una riga: gli stessi segni dei giorni, con il loro numero.
+    private func tally(_ month: Date, _ log: Log) -> some View {
         let counts = log.tally(month)
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 0) {
-                ForEach(log.legend, id: \.0) { mark, label in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(counts[mark] ?? 0)").font(.book(26, .bold)).monospacedDigit().foregroundStyle(mark.ink)
-                        Text(label).font(.cozy(12, .semibold)).foregroundStyle(Theme.muted)
-                            .lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        return HStack(spacing: 14) {
+            ForEach(log.legend, id: \.0) { mark, label in
+                HStack(spacing: 5) {
+                    MarkDot(mark: mark)
+                    Text("\(counts[mark] ?? 0)").font(.cozy(13, .bold)).monospacedDigit().foregroundStyle(Theme.ink)
+                    Text(label).font(.cozy(12, .medium)).foregroundStyle(Theme.muted).lineLimit(1)
                 }
             }
-            Rectangle().fill(Theme.line).frame(height: 1)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(L("In tutto")).font(.cozy(14, .semibold)).foregroundStyle(Theme.muted)
-                Spacer(minLength: 0)
-                Text("\(log.count(in: nil))").font(.cozy(15, .bold)).monospacedDigit().foregroundStyle(Theme.ink)
-                Text(unit.lowercased()).font(.cozy(14, .medium)).foregroundStyle(Theme.muted)
-            }
         }
-        .padding(16)
-        .background(card)
-    }
-
-    private var unit: String {
-        if habit.kind == .quit { return L("Giorni riusciti") }
-        return habit.rhythm.isWeekly ? L("Volte fatte") : L("Giorni fatti")
-    }
-
-    /// Come `surface`, ma l'ombra resta sotto la scheda e non finisce sui giorni.
-    private var card: some View {
-        RoundedRectangle(cornerRadius: 24, style: .continuous)
-            .fill(Theme.paper)
-            .shadow(color: .black.opacity(0.07), radius: 14, y: 5)
+        .minimumScaleFactor(0.75)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 4)
     }
 }
 
-/// Un giorno: una piastrella arrotondata, piena del colore di com'è andata.
+// MARK: - Cartolina
+
+/// L'isola com'è adesso, con il timbro del giorno e i tre numeri che contano.
+private struct Postcard: View {
+    let photo: UIImage?
+    let day: Int
+    let log: Log
+    let weekly: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+        VStack(spacing: 0) {
+            ZStack(alignment: .topTrailing) {
+                Group {
+                    if let photo {
+                        Image(uiImage: photo).resizable().scaledToFill()
+                            .scaleEffect(0.74, anchor: UnitPoint(x: 0.5, y: 0.5))
+                    } else {
+                        Color.clear
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 230)
+                .clipped()
+                DayStamp(day: day).padding(14)
+            }
+            HStack(spacing: 0) {
+                stat(log.streak, weekly ? L("settimane di fila") : L("giorni di fila"), icon: "flame.fill", tint: Color(hex: 0xF2843A))
+                Rectangle().fill(Theme.line).frame(width: 1, height: 34)
+                stat(log.best, L("il tuo record"), icon: "trophy.fill", tint: Theme.gold)
+                Rectangle().fill(Theme.line).frame(width: 1, height: 34)
+                stat(log.count(in: nil), L("in tutto"), icon: "checkmark.seal.fill", tint: Theme.green)
+            }
+            .padding(.vertical, 14)
+            .background(Theme.paper.opacity(0.94))
+        }
+        .background(LinearGradient(colors: [Color.white.opacity(0.35), Color.white.opacity(0.1)], startPoint: .top, endPoint: .bottom))
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(.white.opacity(0.55), lineWidth: 1))
+        .shadow(color: .black.opacity(0.14), radius: 18, y: 8)
+    }
+
+    private func stat(_ value: Int, _ label: String, icon: String, tint: Color) -> some View {
+        VStack(spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Image(systemName: icon).font(.system(size: 13, weight: .bold)).foregroundStyle(tint)
+                Text("\(value)").font(.book(26, .bold)).monospacedDigit().foregroundStyle(Theme.ink)
+            }
+            Text(label).font(.cozy(11.5, .semibold)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+// MARK: - Traguardi
+
+struct Trophy: Identifiable {
+    let id: String
+    let title: String
+    let detail: String
+    let icon: String
+    let color: Color
+    let done: Bool
+}
+
+/// I traguardi, come timbri su una cartolina: pieni e colorati quelli presi, vuoti gli altri.
+private struct Trophies: View {
+    let list: [Trophy]
+    let dark: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(L("Traguardi")).font(.book(20, .bold)).foregroundStyle(Theme.ink)
+                Spacer(minLength: 8)
+                Text(Lf("%d di %d", list.filter(\.done).count, list.count)).font(.cozy(13, .semibold))
+                    .foregroundStyle(Theme.deep)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 6) {
+                    ForEach(Array(list.enumerated()), id: \.element.id) { i, t in
+                        stamp(t, tilt: Double((i % 3) - 1) * 5)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
+            }
+            .padding(.horizontal, -16)
+        }
+        .padding(16)
+        .glass(26, tint: 0.9)
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    private func stamp(_ t: Trophy, tilt: Double) -> some View {
+        VStack(spacing: 7) {
+            ZStack {
+                Circle().fill(t.done ? AnyShapeStyle(t.color.gradient) : AnyShapeStyle(Theme.track.opacity(0.6)))
+                Circle().inset(by: 4).strokeBorder(t.done ? Color.white.opacity(0.7) : Theme.ink.opacity(0.2),
+                                                   style: StrokeStyle(lineWidth: 1.2, dash: [2.5, 3]))
+                Image(systemName: t.done ? t.icon : "lock.fill")
+                    .font(.system(size: t.done ? 24 : 17, weight: .bold))
+                    .foregroundStyle(t.done ? Color.white : Theme.ink.opacity(0.3))
+            }
+            .frame(width: 62, height: 62)
+            .rotationEffect(.degrees(t.done ? tilt : 0))
+            .shadow(color: t.done ? t.color.opacity(0.4) : .black.opacity(0.06), radius: 8, y: 4)
+            VStack(spacing: 1) {
+                Text(t.title).font(.cozy(12, .bold)).foregroundStyle(Theme.ink)
+                Text(t.detail).font(.cozy(10.5, .medium)).foregroundStyle(Theme.muted)
+            }
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            .frame(width: 86, height: 44, alignment: .top)
+            .opacity(t.done ? 1 : 0.75)
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(t.title + ". " + t.detail))
+        .accessibilityValue(Text(t.done ? L("Raggiunto") : L("Da raggiungere")))
+    }
+}
+
+// MARK: - Il giorno
+
+/// Il segno piccolo della riga in fondo al mese: lo stesso di una casella, in miniatura.
+private struct MarkDot: View {
+    let mark: Mark
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
+        Group {
+            if mark == .missed {
+                shape.strokeBorder(Theme.ink.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+            } else {
+                shape.fill(mark.style)
+            }
+        }
+        .frame(width: 13, height: 13)
+    }
+}
+
+/// Un giorno: se quel giorno hai piantato qualcosa, è lì. Altrimenti un seme, una nuvola di tempesta o una casella vuota.
 private struct DayCell: View {
-    static let side: CGFloat = 42
+    static let side: CGFloat = 46
     let day: Int?
     let start: Date
     let mark: Mark
+    /// Quello che hai piantato quel giorno (specie e se era la variante rara).
+    let planted: (species: String, rare: Bool)?
     /// Volte fatte quel giorno (per i pallini di chi lo fa più volte al giorno).
     let count: Int
     let perDay: Int?
@@ -212,27 +317,36 @@ private struct DayCell: View {
     let before: Bool
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         Group {
             if let day {
                 let today = day == Clock.today
                 let future = day > Clock.today
-                VStack(spacing: 2) {
+                ZStack {
+                    background(shape)
+                    picture
                     Text("\(day - Clock.day(start) + 1)")
-                        .font(.cozy(14, today ? .heavy : .semibold))
+                        .font(.cozy(hasPicture ? 9.5 : 14, today ? .heavy : .semibold))
                         .monospacedDigit()
                         .foregroundStyle(numberColor(future: future, today: today))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: hasPicture ? .topLeading : .center)
+                        .padding(hasPicture ? 4 : 0)
                     if let perDay, !before, !future, count > 0 {
                         HStack(spacing: 2) {
                             ForEach(0..<perDay, id: \.self) { i in
-                                Circle().fill(dot(i < count)).frame(width: 4, height: 4)
+                                Circle().fill(i < count ? Theme.deep : Theme.deep.opacity(0.25)).frame(width: 3.5, height: 3.5)
                             }
                         }
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        .padding(.bottom, 3)
+                    }
+                    if planted?.rare == true, mark == .done || mark == .partial {
+                        Image(systemName: "sparkle").font(.system(size: 8, weight: .bold)).foregroundStyle(Theme.gold)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(3)
                     }
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: DayCell.side)
-                .background(shape.fill(mark.style))
                 .overlay(shape.strokeBorder(Theme.violet, lineWidth: 2.5).opacity(today ? 1 : 0))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(Clock.startOfDay(day).formatted(.dateTime.day().month(.wide))))
@@ -243,20 +357,39 @@ private struct DayCell: View {
         }
     }
 
-    private func numberColor(future: Bool, today: Bool) -> Color {
+    private var hasPicture: Bool { mark == .done || mark == .partial || mark == .bad }
+
+    @ViewBuilder private func background(_ shape: RoundedRectangle) -> some View {
         switch mark {
-        case .done, .bad: return .white
-        case .partial: return Theme.deep
-        case .missed: return Theme.ink.opacity(0.42)
-        case .none: return today ? Theme.violet : Theme.ink.opacity(future || before ? 0.22 : 0.6)
+        case .done: shape.fill(LinearGradient(colors: [Color(hex: 0xDDF0D2), Color(hex: 0xBFE3AE)], startPoint: .top, endPoint: .bottom))
+        case .partial: shape.fill(Color(hex: 0xEAF4E2))
+        case .bad: shape.fill(LinearGradient(colors: [Color(hex: 0xEE8478), Color(hex: 0xD9584E)], startPoint: .top, endPoint: .bottom))
+        case .missed: shape.strokeBorder(Theme.ink.opacity(0.18), style: StrokeStyle(lineWidth: 1.2, dash: [3, 3]))
+        case .none: Color.clear
         }
     }
 
-    private func dot(_ on: Bool) -> Color {
+    @ViewBuilder private var picture: some View {
         switch mark {
-        case .done: return .white.opacity(on ? 0.95 : 0.4)
-        case .bad: return .white.opacity(on ? 0.95 : 0.4)
-        default: return on ? Theme.deep : Theme.deep.opacity(0.25)
+        case .done, .partial:
+            Image(uiImage: planted.map { Thumbs.plant($0.species, rare: $0.rare) } ?? Thumbs.seed)
+                .resizable().scaledToFit()
+                .frame(width: planted == nil ? 20 : 34, height: planted == nil ? 20 : 34)
+                .offset(y: 3)
+                .opacity(mark == .partial ? 0.55 : 1)
+        case .bad:
+            Image(systemName: "cloud.bolt.rain.fill").font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(.white, Theme.gold).offset(y: 4)
+        default: EmptyView()
+        }
+    }
+
+    private func numberColor(future: Bool, today: Bool) -> Color {
+        switch mark {
+        case .done, .partial: return Theme.deep
+        case .bad: return .white.opacity(0.9)
+        case .missed: return Theme.ink.opacity(0.4)
+        case .none: return today ? Theme.violet : Theme.ink.opacity(future || before ? 0.22 : 0.6)
         }
     }
 }
@@ -309,12 +442,20 @@ private struct Log {
     let first: Int
     let good: [Int: Int]
     let bad: Set<Int>
+    /// Cosa hai piantato ogni giorno: se più di una cosa, la variante rara vince.
+    let planted: [Int: (species: String, rare: Bool)]
 
     init(_ h: Habit) {
         habit = h
         first = Clock.day(h.created)
         good = Dictionary(grouping: h.goodAnswers, by: \.day).mapValues(\.count)
         bad = Set(h.answers.filter { !$0.good }.map(\.day) + h.relapses.map { Clock.day($0.at) })
+        var p: [Int: (species: String, rare: Bool)] = [:]
+        for pl in h.placements where !pl.auto && speciesByID[pl.species] != nil {
+            let d = Clock.day(pl.at)
+            if p[d] == nil || (pl.rare && p[d]?.rare == false) { p[d] = (pl.species, pl.rare) }
+        }
+        planted = p
     }
 
     /// Verde se l'hai fatto, rosso se hai detto di no o hai sgarrato, grigio se non hai risposto.
@@ -415,4 +556,70 @@ private struct Log {
 
 private extension Array {
     subscript(safe i: Int) -> Element? { indices.contains(i) ? self[i] : nil }
+}
+
+// MARK: - Numeri e traguardi
+
+private extension Log {
+    /// I periodi dall'inizio a oggi, riusciti o no: giorni, o settimane per chi va a settimana.
+    var periods: [Bool] {
+        guard habit.rhythm.isWeekly else { return (first...max(first, Clock.today)).map { mark($0) == .done } }
+        let cal = Clock.calendar
+        guard var w = cal.dateInterval(of: .weekOfYear, for: habit.created)?.start else { return [] }
+        let counts = Dictionary(grouping: habit.goodAnswers, by: { Habit.week($0.at) }).mapValues(\.count)
+        var out: [Bool] = []
+        while w <= Clock.now {
+            out.append((counts[Clock.day(w)] ?? 0) >= habit.rhythm.target)
+            guard let next = cal.date(byAdding: .weekOfYear, value: 1, to: w) else { break }
+            w = next
+        }
+        return out
+    }
+
+    /// La serie più lunga di sempre.
+    var best: Int {
+        var run = 0, top = 0
+        for ok in periods { run = ok ? run + 1 : 0; top = max(top, run) }
+        return top
+    }
+
+    /// La serie in corso: il periodo di oggi, se è ancora aperto, non la interrompe.
+    var streak: Int {
+        var p = periods
+        if p.last == false { p.removeLast() }
+        return p.reversed().prefix { $0 }.count
+    }
+
+    /// Un mese intero senza saltare (per chi va a settimana: quattro settimane di fila).
+    var perfectMonth: Bool {
+        if habit.rhythm.isWeekly { return best >= 4 }
+        let cal = Clock.calendar
+        return months.dropLast().contains { m in
+            let n = cal.range(of: .day, in: .month, for: m)?.count ?? 30
+            let days = (Clock.day(m)..<(Clock.day(m) + n)).filter { $0 >= first }
+            return days.count >= 20 && days.allSatisfy { mark($0) == .done }
+        }
+    }
+
+    func trophies(_ world: World) -> [Trophy] {
+        let total = count(in: nil), top = best
+        let weekly = habit.rhythm.isWeekly
+        func row(_ n: Int) -> String { weekly ? Lf("%d settimane di fila", n) : Lf("%d giorni di fila", n) }
+        let flame = Color(hex: 0xF2843A)
+        return [
+            Trophy(id: "first", title: L("Primo passo"), detail: L("Il primo giorno riuscito"), icon: "leaf.fill", color: Theme.green, done: total >= 1),
+            Trophy(id: "s3", title: L("Tre di fila"), detail: row(3), icon: "flame.fill", color: flame, done: top >= 3),
+            Trophy(id: "s7", title: L("Sette di fila"), detail: row(7), icon: "flame.fill", color: flame, done: top >= 7),
+            Trophy(id: "rare", title: L("Colpo di fortuna"), detail: L("Variante rara"), icon: "sparkles", color: Theme.violet,
+                   done: habit.placements.contains { $0.rare }),
+            Trophy(id: "s14", title: L("Quattordici di fila"), detail: row(14), icon: "flame.fill", color: flame, done: top >= 14),
+            Trophy(id: "crowd", title: L("Isola abitata"), detail: Lf("%d abitanti", 10), icon: "pawprint.fill", color: Theme.peach,
+                   done: world.animalCount >= 10),
+            Trophy(id: "month", title: L("Mese perfetto"), detail: L("Un mese senza saltare"), icon: "checkmark.seal.fill", color: Theme.green,
+                   done: perfectMonth),
+            Trophy(id: "s30", title: L("Trenta di fila"), detail: row(30), icon: "crown.fill", color: Theme.gold, done: top >= 30),
+            Trophy(id: "t50", title: L("Cinquanta"), detail: Lf("%d giorni riusciti", 50), icon: "star.fill", color: Theme.violet, done: total >= 50),
+            Trophy(id: "t100", title: L("Cento"), detail: Lf("%d giorni riusciti", 100), icon: "star.circle.fill", color: Theme.gold, done: total >= 100),
+        ]
+    }
 }
