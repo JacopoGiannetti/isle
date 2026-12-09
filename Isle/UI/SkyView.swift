@@ -39,17 +39,48 @@ private struct SceneView: UIViewRepresentable {
 
     final class Coordinator {}
 
+    /// Tutte le viste vive, con la pausa che ciascuna vorrebbe. In background iOS vieta di disegnare:
+    /// quelle sullo schermo le ferma lui, quelle conservate fuori dallo schermo no, e a ogni fotogramma
+    /// tentavano lo stesso (centinaia di "Insufficient Permission to submit GPU work from background").
+    private static let wanted = NSMapTable<SKView, NSNumber>(keyOptions: .weakMemory, valueOptions: .strongMemory)
+    private static var asleep = false
+    private static let watching: Void = {
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                asleep = true
+                for v in wanted.keyEnumerator().allObjects.compactMap({ $0 as? SKView }) { v.isPaused = true }
+            }
+        }
+        center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                asleep = false
+                for v in wanted.keyEnumerator().allObjects.compactMap({ $0 as? SKView }) {
+                    v.isPaused = wanted.object(forKey: v)?.boolValue ?? true
+                }
+            }
+        }
+    }()
+
+    /// La pausa di una vista passa sempre da qui: in background resta ferma qualunque cosa le si chieda.
+    private static func pause(_ v: SKView, _ paused: Bool) {
+        _ = watching
+        wanted.setObject(NSNumber(value: paused), forKey: v)
+        let next = paused || asleep
+        if v.isPaused != next { v.isPaused = next }
+    }
+
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> SKView {
         if keep, let v = Self.kept[ObjectIdentifier(scene)] {
             Self.owners[ObjectIdentifier(v)] = context.coordinator
-            v.isPaused = paused
+            Self.pause(v, paused)
             return v
         }
         Perf.count("makeSKView")
         let v = Self.make(scene, fps: fps)
-        v.isPaused = paused
+        Self.pause(v, paused)
         if keep {
             Self.kept[ObjectIdentifier(scene)] = v
             Self.owners[ObjectIdentifier(v)] = context.coordinator
@@ -61,7 +92,7 @@ private struct SceneView: UIViewRepresentable {
     static func dismantleUIView(_ v: SKView, coordinator: Coordinator) {
         guard owners[ObjectIdentifier(v)] === coordinator else { return }
         owners[ObjectIdentifier(v)] = nil
-        v.isPaused = true
+        pause(v, true)
     }
 
     private static func make(_ scene: SKScene, fps: Int) -> SKView {
@@ -84,15 +115,15 @@ private struct SceneView: UIViewRepresentable {
             let v = make(scene, fps: fps)
             kept[id] = v
             // Un disegno a vuoto: SpriteKit prepara qui gli shader, non alla prima apparizione.
-            _ = v.texture(from: scene)
-            v.isPaused = true
+            if !asleep { _ = v.texture(from: scene) }
+            pause(v, true)
         }
     }
 
     func updateUIView(_ v: SKView, context: Context) {
         if v.scene !== scene { v.presentScene(scene) }
         if v.preferredFramesPerSecond != fps { v.preferredFramesPerSecond = fps }
-        if v.isPaused != paused { v.isPaused = paused }
+        Self.pause(v, paused)
         v.showsFPS = debug.contains(.showsFPS)
         v.showsNodeCount = debug.contains(.showsNodeCount)
         v.showsDrawCount = debug.contains(.showsDrawCount)

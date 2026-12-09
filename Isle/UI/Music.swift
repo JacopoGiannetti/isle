@@ -110,6 +110,9 @@ final class Music {
 
 /// Pioggia, vento e tuoni sull'isola aperta. I suoni continui sfumano l'uno nell'altro
 /// seguendo meteo e tempesta; i tuoni arrivano poco dopo i lampi, come quelli veri.
+/// La pioggia è una registrazione vera, di dominio pubblico (CC0): "Heavy Rain, Distant Thunder" di Kinoton,
+/// freesound.org/people/Kinoton/sounds/393560. `rain-heavy` ne tiene un minuto con due tuoni lontani,
+/// `rain-light` 42 secondi senza tuoni; la coda di ciascuno sfuma nell'inizio, così la ripetizione non si sente.
 @MainActor
 @Observable
 final class Ambience {
