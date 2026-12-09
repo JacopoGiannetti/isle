@@ -183,6 +183,16 @@ final class ElementNode: SKNode {
             case "clocktower": lightColor = UIColor(hex: 0xA89A6A); lightSize = 36; lightY = 62
             case "castle": lightColor = UIColor(hex: 0x9A7440); lightSize = 70; lightY = 44
             case "lighthouse": lightColor = UIColor(hex: 0xD8C880); lightSize = 110; lightY = 94
+            // Villaggio di Babbo Natale: stessa regola, luci piccole.
+            case "elftent": lightColor = UIColor(hex: 0x7A5C34); lightSize = 26; lightY = 6
+            case "cocoafire": lightColor = UIColor(hex: 0xA8621E); lightSize = 44; lightY = 8
+            case "gingerhouse", "cookieoven", "postoffice": lightColor = UIColor(hex: 0x7A5C34); lightSize = 30; lightY = 14
+            case "toyworkshop", "santahouse": lightColor = UIColor(hex: 0x7A5C34); lightSize = 40; lightY = 20
+            case "lightfir": lightColor = UIColor(hex: 0x6A6442); lightSize = 40; lightY = 30
+            case "greattree": lightColor = UIColor(hex: 0x8A7640); lightSize = 70; lightY = 60
+            case "icerink", "icecarousel": lightColor = UIColor(hex: 0x5A6A7A); lightSize = 50; lightY = 24
+            case "icepalace": lightColor = UIColor(hex: 0x4A7898); lightSize = 90; lightY = 50
+            case "polarstar": lightColor = UIColor(hex: 0xC8BC80); lightSize = 90; lightY = 52
             default: break
             }
             if ["cherry", "goldcherry", "wisteria"].contains(s), case .plant = el.kind {
@@ -199,6 +209,8 @@ final class ElementNode: SKNode {
                 if lightColor == nil, let l = evolvedLight(s) { lightColor = l.0; lightSize = l.1; lightY = l.2 }
             }
         case .flora(let f):
+            if f == "snowlantern" { lightColor = UIColor(hex: 0x8A7440); lightSize = 22; lightY = 10 }
+            if f == "fallenstar" { lightColor = UIColor(hex: 0x8A7E50); lightSize = 22; lightY = 5 }
             if f == "streetlamp" { lightColor = UIColor(hex: 0xB89A50); lightSize = 34; lightY = 29 }
             if f == "wildglow" { lightColor = UIColor(hex: 0x8AF0FF); lightSize = 40; lightY = 6 }
             if f == "tenacity" { lightColor = UIColor(hex: 0xFFC48A); lightSize = 50; lightY = 10; addSparkles() }

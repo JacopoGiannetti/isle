@@ -174,6 +174,17 @@ struct Showcase {
     ], fill: Fill(back: [k("squareoak"), k("woodhouse"), k("squareoak", rare: true), k("hut")],
                   side: [k("hut"), k("woodshed"), k("veggiepatch"), k("squareoak"), k("woodhouse")],
                   front: [k("veggiepatch"), k("bigpatch"), k("campfire"), k("veggiepatch", rare: true)]), land: .village)
+    /// La notte della vigilia: il grande albero al centro, la casa di Babbo Natale dietro, il ghiaccio davanti.
+    static let santa = Showcase(id: "santa", sky: .clear, hour: 19.5, title: "Notte della vigilia", plan: [
+        s("greattree", 0, 0), s("santahouse", 0, -3), s("icepalace", -4, -3), s("polarstar", 4, -4),
+        s("toyworkshop", -3, -1), s("sleighshed", 3, -1), s("reindeerstable", 4.5, 0.5), s("postoffice", -4.5, 0.5),
+        s("cookieoven", -2.5, 1.5), s("gingerhouse", 2.5, 1.5), s("gingerhouse", 5, -2, rare: true), s("icecarousel", 0, 3),
+        s("icerink", -3, 3), s("chestnutstall", 3, 3), s("lightfir", -2, -4), s("lightfir", 2, -3, rare: true),
+        s("elftent", -5.5, -1.5), s("elftent", 5.5, 2.5, rare: true), s("letterbox", -1.5, 3.5), s("snowman", 1.5, 4.5),
+        s("cocoafire", -0.5, 4.5), s("giftpile", 0.5, 5.5), s("icepond", 4, 4), s("littlefir", -4.5, 3.5), s("snowman", -2, 5, rare: true),
+    ], fill: Fill(back: [k("littlefir"), k("lightfir"), k("littlefir", rare: true), k("elftent")],
+                  side: [k("littlefir"), k("elftent"), k("snowman"), k("lightfir"), k("gingerhouse")],
+                  front: [k("giftpile"), k("snowman"), k("cocoafire"), k("giftpile", rare: true)]), land: .santa)
 
     /// Il giardino del giorno 100: la quercia al centro, i ciliegi intorno,
     /// l'acqua a sinistra, il bosco a destra e il prato davanti.

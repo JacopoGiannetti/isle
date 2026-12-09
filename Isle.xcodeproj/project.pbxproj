@@ -50,9 +50,12 @@
 		19EB80E3141B48DDC30A4C63 /* ArtZen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A77D8C904FF0109C6558B3DB /* ArtZen.swift */; };
 		46D5C470A08ADD2F64083486 /* ArtFarm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BA7CABDD71A576821A71FE5 /* ArtFarm.swift */; };
 		AA11B2C3D4E5F60718293A01 /* ArtVillage.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11B2C3D4E5F60718293A02 /* ArtVillage.swift */; };
+		AA11B2C3D4E5F60718293A05 /* ArtSanta.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11B2C3D4E5F60718293A06 /* ArtSanta.swift */; };
+		AA11B2C3D4E5F60718293A09 /* AnimalArtPeople.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11B2C3D4E5F60718293A0A /* AnimalArtPeople.swift */; };
 		93896A85E184F88E2F6C379A /* Zen.swift in Sources */ = {isa = PBXBuildFile; fileRef = E516D4E99B00CBFFEB0966D1 /* Zen.swift */; };
 		FD2E8F3D9E0F103FAEFDFB4C /* Farm.swift in Sources */ = {isa = PBXBuildFile; fileRef = D512981707F8773638E594F4 /* Farm.swift */; };
 		AA11B2C3D4E5F60718293A03 /* Village.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11B2C3D4E5F60718293A04 /* Village.swift */; };
+		AA11B2C3D4E5F60718293A07 /* Santa.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11B2C3D4E5F60718293A08 /* Santa.swift */; };
 		81A6FC0377B041F7EC8C0C82 /* ArtArctic.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6ACB2F2C1AC61ED11B660CD /* ArtArctic.swift */; };
 		85253747134AE94F4801BE60 /* ArtEvolved.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA2EED5CE916A5C2AB3ECDDD /* ArtEvolved.swift */; };
 		869E58766E2ACDF4619C89C1 /* Arctic.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD9680F13526DB548DBAF74A /* Arctic.swift */; };
@@ -144,9 +147,12 @@
 		A77D8C904FF0109C6558B3DB /* ArtZen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtZen.swift; sourceTree = "<group>"; };
 		8BA7CABDD71A576821A71FE5 /* ArtFarm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtFarm.swift; sourceTree = "<group>"; };
 		AA11B2C3D4E5F60718293A02 /* ArtVillage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtVillage.swift; sourceTree = "<group>"; };
+		AA11B2C3D4E5F60718293A06 /* ArtSanta.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtSanta.swift; sourceTree = "<group>"; };
+		AA11B2C3D4E5F60718293A0A /* AnimalArtPeople.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimalArtPeople.swift; sourceTree = "<group>"; };
 		E516D4E99B00CBFFEB0966D1 /* Zen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Zen.swift; sourceTree = "<group>"; };
 		D512981707F8773638E594F4 /* Farm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Farm.swift; sourceTree = "<group>"; };
 		AA11B2C3D4E5F60718293A04 /* Village.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Village.swift; sourceTree = "<group>"; };
+		AA11B2C3D4E5F60718293A08 /* Santa.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Santa.swift; sourceTree = "<group>"; };
 		A6ACB2F2C1AC61ED11B660CD /* ArtArctic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtArctic.swift; sourceTree = "<group>"; };
 		A6DBB374A5DECD599E954F65 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		A70D91EBA39E4858D823D5E1 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -204,6 +210,8 @@
 				A6ACB2F2C1AC61ED11B660CD /* ArtArctic.swift */,
 				8BA7CABDD71A576821A71FE5 /* ArtFarm.swift */,
 				AA11B2C3D4E5F60718293A02 /* ArtVillage.swift */,
+				AA11B2C3D4E5F60718293A06 /* ArtSanta.swift */,
+				AA11B2C3D4E5F60718293A0A /* AnimalArtPeople.swift */,
 				A77D8C904FF0109C6558B3DB /* ArtZen.swift */,
 				CA2EED5CE916A5C2AB3ECDDD /* ArtEvolved.swift */,
 				120B32F0910DDBBF9B24AE18 /* ArtPrehistoric.swift */,
@@ -224,6 +232,7 @@
 				AD9680F13526DB548DBAF74A /* Arctic.swift */,
 				D512981707F8773638E594F4 /* Farm.swift */,
 				AA11B2C3D4E5F60718293A04 /* Village.swift */,
+				AA11B2C3D4E5F60718293A08 /* Santa.swift */,
 				E516D4E99B00CBFFEB0966D1 /* Zen.swift */,
 				BD0D01DECDEFAF1896FC23FD /* Catalog.swift */,
 				38AA389900B0DBB438191BEF /* Forecast.swift */,
@@ -460,9 +469,12 @@
 				81A6FC0377B041F7EC8C0C82 /* ArtArctic.swift in Sources */,
 				FD2E8F3D9E0F103FAEFDFB4C /* Farm.swift in Sources */,
 				AA11B2C3D4E5F60718293A03 /* Village.swift in Sources */,
+				AA11B2C3D4E5F60718293A07 /* Santa.swift in Sources */,
 				93896A85E184F88E2F6C379A /* Zen.swift in Sources */,
 				46D5C470A08ADD2F64083486 /* ArtFarm.swift in Sources */,
 				AA11B2C3D4E5F60718293A01 /* ArtVillage.swift in Sources */,
+				AA11B2C3D4E5F60718293A05 /* ArtSanta.swift in Sources */,
+				AA11B2C3D4E5F60718293A09 /* AnimalArtPeople.swift in Sources */,
 				19EB80E3141B48DDC30A4C63 /* ArtZen.swift in Sources */,
 				85253747134AE94F4801BE60 /* ArtEvolved.swift in Sources */,
 				641C29BEFD1B2938A4537838 /* ArtPrehistoric.swift in Sources */,

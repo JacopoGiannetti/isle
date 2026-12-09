@@ -669,7 +669,7 @@ extension AnimalArt {
             return pinniped(l, id: id, dip: dip)
         case "beluga", "bluebeluga", "narwhal", "crystalnarwhal", "orca", "auroraorca", "humpback":
             return whale(l, id: id, dip: dip)
-        case "emperorpenguin":
+        case "emperorpenguin", "skatepenguin":
             return Paint.image(30, 32, base: 7) { g in
                 let wl: CGFloat = 25
                 Paint.fill(g, Paint.ellipse(15, wl - 6, 7, 10), main.shade(0.25))

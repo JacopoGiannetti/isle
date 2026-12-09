@@ -5,18 +5,18 @@ import UIKit
 extension Art {
     // MARK: pezzi comuni
 
-    private static func vr(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGPath {
+    static func vr(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGPath {
         CGPath(rect: CGRect(x: x, y: y, width: w, height: h), transform: nil)
     }
 
-    private static func vpoly(_ pts: [(CGFloat, CGFloat)]) -> CGPath {
+    static func vpoly(_ pts: [(CGFloat, CGFloat)]) -> CGPath {
         let p = CGMutablePath()
         p.addLines(between: pts.map { CGPoint(x: $0.0, y: $0.1) })
         p.closeSubpath()
         return p
     }
 
-    private static func vline(_ g: CGContext, _ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat, _ c: UIColor, _ w: CGFloat) {
+    static func vline(_ g: CGContext, _ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat, _ c: UIColor, _ w: CGFloat) {
         let p = CGMutablePath()
         p.move(to: CGPoint(x: x0, y: y0))
         p.addLine(to: CGPoint(x: x1, y: y1))
@@ -26,7 +26,7 @@ extension Art {
     enum WallTex { case planks, stone, plaster, wattle }
 
     /// La trama di un muro, dentro il rettangolo dato (va ritagliata da chi la chiama).
-    private static func wallTex(_ g: CGContext, _ rect: CGRect, _ c: UIColor, _ tex: WallTex) {
+    static func wallTex(_ g: CGContext, _ rect: CGRect, _ c: UIColor, _ tex: WallTex) {
         let line = c.shade(0.4).alpha(0.55)
         switch tex {
         case .planks:
@@ -51,7 +51,7 @@ extension Art {
     }
 
     /// Una finestra accesa, con la cornice chiara e, se servono, le persiane.
-    private static func window(_ g: CGContext, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat = 5.5, _ h: CGFloat = 6.5,
+    static func window(_ g: CGContext, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat = 5.5, _ h: CGFloat = 6.5,
                                shutters: UIColor? = nil, box: Bool = false) {
         let trim = UIColor(hex: 0xF4EEE0)
         if let shutters {
@@ -70,7 +70,7 @@ extension Art {
         }
     }
 
-    private static func door(_ g: CGContext, _ x: CGFloat, _ gy: CGFloat, _ w: CGFloat, _ h: CGFloat, _ c: UIColor) {
+    static func door(_ g: CGContext, _ x: CGFloat, _ gy: CGFloat, _ w: CGFloat, _ h: CGFloat, _ c: UIColor) {
         let p = CGMutablePath()
         p.move(to: CGPoint(x: x, y: gy))
         p.addLine(to: CGPoint(x: x, y: gy - h + w / 2))
@@ -84,7 +84,7 @@ extension Art {
     }
 
     /// Fumo che sale dal camino: tre sbuffi sempre più larghi e più chiari.
-    private static func smoke(_ g: CGContext, _ x: CGFloat, _ y: CGFloat) {
+    static func smoke(_ g: CGContext, _ x: CGFloat, _ y: CGFloat) {
         for (dx, dy, s, a) in [(0.0, 0.0, 1.7, 0.6), (1.3, -3.0, 2.2, 0.45), (-0.4, -6.2, 2.7, 0.3)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
             Paint.fill(g, Paint.circle(x + dx, y + dy, s), UIColor.white.alpha(a))
         }
@@ -93,7 +93,7 @@ extension Art {
     /// Una casa: `gy` è la terra, `w` la larghezza della facciata. Restituisce l'angolo in alto a sinistra
     /// della facciata e la x del colmo, per chi deve aggiungere porte, insegne e finestre.
     @discardableResult
-    private static func cottage(_ g: CGContext, cx: CGFloat, gy: CGFloat, w: CGFloat, wallH: CGFloat, roofH: CGFloat,
+    static func cottage(_ g: CGContext, cx: CGFloat, gy: CGFloat, w: CGFloat, wallH: CGFloat, roofH: CGFloat,
                                 wall: UIColor, roof: UIColor, tex: WallTex, depth: CGFloat = 10,
                                 chimney: UIColor? = nil, thatch: Bool = false) -> (x: CGFloat, top: CGFloat, apex: CGFloat) {
         let fx = cx - (w + depth) / 2, top = gy - wallH, rise = depth * 0.4
@@ -272,14 +272,14 @@ extension Art {
     }
 
     /// Un cespo tondo visto dall'alto: cavolo, insalata o un ciuffo di foglie.
-    private static func cabbage(_ g: CGContext, _ x: CGFloat, _ y: CGFloat, _ s: CGFloat, _ c: UIColor) {
+    static func cabbage(_ g: CGContext, _ x: CGFloat, _ y: CGFloat, _ s: CGFloat, _ c: UIColor) {
         Paint.fill(g, Paint.ellipse(x, y, s, s * 0.7), c.shade(0.25))
         Paint.fill(g, Paint.ellipse(x - s * 0.1, y - s * 0.15, s * 0.8, s * 0.55), c)
         Paint.fill(g, Paint.ellipse(x - s * 0.2, y - s * 0.25, s * 0.4, s * 0.28), c.light(0.35))
     }
 
     /// Un'aiuola rialzata in prospettiva: bordo di assi e terra scura.
-    private static func bed(_ g: CGContext, cx: CGFloat, cy: CGFloat, hw: CGFloat, hh: CGFloat) -> CGPath {
+    static func bed(_ g: CGContext, cx: CGFloat, cy: CGFloat, hw: CGFloat, hh: CGFloat) -> CGPath {
         let rim = vpoly([(cx - hw, cy), (cx, cy - hh), (cx + hw, cy), (cx, cy + hh)])
         Paint.fill(g, vpoly([(cx - hw, cy), (cx, cy + hh), (cx, cy + hh + 3), (cx - hw, cy + 3)]), UIColor(hex: 0x9A7448))
         Paint.fill(g, vpoly([(cx + hw, cy), (cx, cy + hh), (cx, cy + hh + 3), (cx + hw, cy + 3)]), UIColor(hex: 0x7A5836))
@@ -437,7 +437,7 @@ extension Art {
     }
 
     /// Una pagnotta: per l'insegna e le ceste del forno.
-    private static func loaf(_ g: CGContext, _ x: CGFloat, _ y: CGFloat, _ s: CGFloat) {
+    static func loaf(_ g: CGContext, _ x: CGFloat, _ y: CGFloat, _ s: CGFloat) {
         Paint.fill(g, Paint.ellipse(x, y, s, s * 0.62), UIColor(hex: 0xC8843A))
         Paint.fill(g, Paint.ellipse(x - s * 0.1, y - s * 0.15, s * 0.75, s * 0.4), UIColor(hex: 0xE8B060))
         for k in -1...1 { vline(g, x + CGFloat(k) * s * 0.4 - 0.4, y - s * 0.3, x + CGFloat(k) * s * 0.4 + 0.4, y + s * 0.1, UIColor(hex: 0x9A5E22), 0.5) }
@@ -676,7 +676,7 @@ extension Art {
     // MARK: Festa del paese
 
     /// Una torre dritta: facciata, fianco in ombra e trama del muro. Restituisce la x di sinistra.
-    private static func shaft(_ g: CGContext, cx: CGFloat, top: CGFloat, gy: CGFloat, w: CGFloat, depth: CGFloat,
+    static func shaft(_ g: CGContext, cx: CGFloat, top: CGFloat, gy: CGFloat, w: CGFloat, depth: CGFloat,
                               wall: UIColor, tex: WallTex) -> CGFloat {
         let fx = cx - (w + depth) / 2, rise = depth * 0.4
         Paint.fill(g, vpoly([(fx + w, top), (fx + w + depth, top - rise), (fx + w + depth, gy - rise), (fx + w, gy)]), wall.shade(0.28))
@@ -689,7 +689,7 @@ extension Art {
     }
 
     /// Il tetto a punta di una torre, con la falda in ombra a destra.
-    private static func spire(_ g: CGContext, fx: CGFloat, y: CGFloat, w: CGFloat, depth: CGFloat, h: CGFloat, _ c: UIColor) {
+    static func spire(_ g: CGContext, fx: CGFloat, y: CGFloat, w: CGFloat, depth: CGFloat, h: CGFloat, _ c: UIColor) {
         let ax = fx + (w + depth) / 2, rise = depth * 0.4
         Paint.fill(g, vpoly([(fx + w + 2, y + 1), (fx + w + depth + 2, y - rise + 1), (ax, y - h)]), c.shade(0.3))
         Paint.fill(g, vpoly([(fx - 2, y + 1), (fx + w + 2, y + 1), (ax, y - h)]), c)
@@ -853,7 +853,7 @@ extension Art {
 
     // MARK: Leggende
 
-    private static func battlements(_ g: CGContext, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ c: UIColor, n: Int) {
+    static func battlements(_ g: CGContext, _ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ c: UIColor, n: Int) {
         let step = w / CGFloat(n * 2 - 1)
         for k in 0..<n { Paint.fill(g, vr(x + CGFloat(k) * step * 2, y - 3.4, step, 3.6), c) }
     }

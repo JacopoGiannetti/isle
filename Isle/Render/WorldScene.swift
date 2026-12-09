@@ -390,7 +390,7 @@ final class WorldScene: SKScene, UIGestureRecognizerDelegate {
         var wanted = (0..<4).map { Textures.tileKey($0, w.habitat) }
         wanted.append(("shadow", { Paint.groundShadow() }))
         wanted.append(("sprout", { Art.sprout() }))
-        if w.habitat == .village { wanted.append(("site", { Art.site() })) }
+        if w.habitat == .village || w.habitat == .santa { wanted.append(("site", { Art.site() })) }
         for el in w.elements {
             if case .crater = el.kind {
                 for stage in 0...3 { wanted.append(Textures.elementKey(el, stage: stage)) }

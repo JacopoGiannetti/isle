@@ -62,7 +62,7 @@ final class AnimalNode: SKNode {
     var activityText: String {
         switch state {
         case .sleep, .nap: return L(isBaby ? "dorme accoccolato" : "sta dormendo")
-        case .graze: return L(sp.id == "heron" ? "aspetta un pesce" : "sta mangiando")
+        case .graze: return L(sp.id == "heron" ? "aspetta un pesce" : sp.look.person != nil ? "sta lavorando" : "sta mangiando")
         case .drink: return L("sta bevendo")
         case .walk: return L(isBaby ? "segue la mamma" : "sta esplorando")
         case .perch: return L("è posato su un ramo")
@@ -361,6 +361,13 @@ final class AnimalNode: SKNode {
                 return
             }
             let roll = r.double()
+            // Le persone lavorano: tornano davanti al loro edificio e ci si danno da fare.
+            if sp.look.person != nil, roll < 0.42 {
+                let home = (info.homeX, info.homeY)
+                let spot = walkable((home.0 + 0.45, home.1 + 0.45), env)
+                if dist(spot) > 0.3 { set(.walk, 30, target: spot) } else { set(.graze, r.range(4, 9)); faceToward(home) }
+                return
+            }
             if roll < 0.22 && sp.id != "heron" {
                 set(.graze, r.range(2.5, 6) * (info.trait == .greedy ? 1.6 : 1))
             } else if roll < 0.45 {
@@ -475,8 +482,9 @@ final class AnimalNode: SKNode {
         if let head {
             switch state {
             case .graze, .drink:
-                head.zRotation = -0.5 + 0.06 * CGFloat(sin(clock * 9))
-                head.position.y = AnimalArt.neckTop(l).y - 3
+                let person = l.person != nil
+                head.zRotation = (person ? -0.2 : -0.5) + 0.06 * CGFloat(sin(clock * 9))
+                head.position.y = AnimalArt.neckTop(l).y - (person ? 1.2 : 3)
             case .idle:
                 head.zRotation = 0.08 * CGFloat(sin(clock * 0.9))
                 head.position.y = AnimalArt.neckTop(l).y

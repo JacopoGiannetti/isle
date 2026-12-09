@@ -518,6 +518,7 @@ private struct TourWorlds: View {
         case .zen: return "redpanda"
         case .farm: return "cow"
         case .village: return "cat"
+        case .santa: return "sleighreindeer"
         case .prehistoric: return "triceratops"
         }
     }

@@ -208,7 +208,7 @@ struct Evolution {
                                      "Sequoia", "Grotta", "Laguna", "Fontana", "Pozza", "Acacia", "Prateria", "Palma", "Rupe",
                                      "Aloe", "Marula", "Tundra", "Scogliera", "Banchisa",
                                      "Azalea", "Ortensie", "Carote", "Balla", "Vigna", "Zucche",
-                                     "Capanna", "Legnaia", "Casa", "Locanda"].contains { nameIT.hasPrefix($0) } }
+                                     "Capanna", "Legnaia", "Casa", "Locanda", "Tenda", "Casetta", "Montagna"].contains { nameIT.hasPrefix($0) } }
 
     init(name: String, blurb: String, animal: String) {
         self.nameIT = name
@@ -345,6 +345,26 @@ struct Look {
     var back: Back = .none
     /// Cammina su due zampe, con le braccine davanti.
     var biped = false
+    /// Una persona invece di un animale (abitanti del Villaggio, elfi): cambia come si disegnano corpo, testa e gambe.
+    var person: Person?
+}
+
+/// Com'è fatta una persona: il cappello dice il mestiere. Nel `Look`: `body` è il vestito, `belly` grembiule o righe,
+/// `accent` il cappello e i bottoni, `dark` cintura e pantaloni.
+struct Person {
+    enum Hat { case none, elf, santa, straw, toque, cap, kerchief, hood, shako }
+    var hat: Hat = .none
+    var skin: UInt32 = 0xF6D2B0
+    var hair: UInt32 = 0x6A4A32
+    var beard: UInt32?
+    var apron = false
+    var stripes = false
+    /// Le orecchie a punta degli elfi.
+    var pointed = false
+    var longHair = false
+    var pants: UInt32?
+    /// Decorazioni di glassa sulla faccia (l'omino di pan di zenzero).
+    var icing: UInt32?
 }
 
 struct AnimalSpecies: Identifiable {
@@ -462,6 +482,16 @@ func special(_ id: String, _ name: String, _ plural: String, from: String, _ mov
     l.glow = true
     return AnimalSpecies(id: id, name: name, plural: plural, rare: false, move: move, activity: activity, home: home, look: l,
                          phase: speciesByID[from]?.phase ?? 1, blurb: blurb, lure: [], maxCount: 1, speed: speed, evolvesFrom: from)
+}
+
+/// Una persona: si comporta come un animale che cammina, ma è disegnata come un omino col cappello del suo mestiere.
+func person(_ id: String, _ name: String, _ plural: String, lure: [String], phase: Int, suit: UInt32, band: UInt32, hat: UInt32, pants: UInt32,
+            _ p: Person, _ blurb: String, scale: CGFloat = 0.62, max: Int = 2, rare: Bool = false, legendary: Bool = false,
+            activity: Activity = .day, speed: Double = 0.9, riddle: Riddle? = nil) -> AnimalSpecies {
+    AnimalSpecies(id: id, name: name, plural: plural, rare: rare, move: .walk, activity: activity, home: .ground,
+                  look: Look(body: suit, belly: band, accent: hat, dark: pants, scale: scale, ears: .none, tail: .none,
+                             bodyW: 10, bodyH: 12, headR: 7, legLen: 5, snout: 0.1, glow: rare, biped: true, person: p),
+                  phase: phase, blurb: blurb, lure: lure, riddle: riddle, maxCount: max, speed: speed, legendary: legendary)
 }
 
 /// Uno per ogni evoluzione: arriva solo quando la prima pianta della sua specie si evolve.

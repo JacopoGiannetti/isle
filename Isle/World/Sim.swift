@@ -1081,6 +1081,8 @@ private struct State {
         let pool = sp.rare ? rareNames : animalNames
         var name = r.pick(pool)
         for _ in 0..<pool.count where usedNames.contains(name) { name = r.pick(pool) }
+        // Babbo Natale è uno solo, e si chiama così.
+        if sp.id == "santa" { name = "Babbo Natale" }
         usedNames.insert(name)
         var a = Resident(id: "\(sp.id)#\(n)", species: sp.id, name: name, trait: r.pick(Trait.allCases),
                          arrived: t, left: nil, babyOf: nil, family: nil, homeID: nil, homeX: 0, homeY: 0, lure: nil)
@@ -1091,6 +1093,11 @@ private struct State {
         } else if let from = sp.evolvesFrom, let evo = evolutions[from] {
             note(t, Lf(evo.feminine ? "spec.f" : "spec.m", evo.name, L(name), article(sp), sp.name),
                  focus: a.id, rare: true, kind: .arrival)
+        } else if sp.id == "santa" {
+            note(t, L("È arrivato Babbo Natale in persona!"), focus: a.id, rare: true, kind: .arrival)
+        } else if sp.rare && sp.look.person != nil {
+            // Le persone rare non sono "un animale raro": arrivano come le altre, ma con l'avviso dorato.
+            note(t, Lf(sp.feminine ? "arr.f" : "arr.m", L(name), article(sp), sp.name), focus: a.id, rare: true, kind: .arrival)
         } else if sp.rare {
             note(t, Lf(sp.feminine ? "rare.f" : "rare.m", L(name), article(sp), sp.name),
                  focus: a.id, rare: true, kind: .arrival)

@@ -287,7 +287,7 @@ enum Sfx: String, CaseIterable {
 
     static func world(_ land: Habitat) -> Sfx {
         switch land {
-        case .arctic: return .worldArctic
+        case .arctic, .santa: return .worldArctic
         case .savanna: return .worldSavanna
         case .prehistoric: return .worldPrehistoric
         default: return .worldForest

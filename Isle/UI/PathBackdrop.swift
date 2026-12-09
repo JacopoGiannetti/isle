@@ -89,6 +89,13 @@ struct PathBackdrop: View {
             Look(sky: [0x2C2850, 0x68486C, 0xDC8858], hills: [0x483848, 0x342838, 0x241A28], glow: (0.25, 0.7, 0xFFB86A, 0.5)),
             legend,
         ]
+        case .santa: return [
+            Look(sky: [0xCFE6F4, 0xE8F2FA, 0xF8FAFE], hills: [0xE6F0F8, 0xD4E4F0, 0xC4D8EA], glow: (0.8, 0.1, 0xFFFFFF, 0.5)),
+            Look(sky: [0xF2C8B8, 0xF6DED2, 0xFAF0EA], hills: [0xE8E4EE, 0xD0D4E6, 0xB8C2DC], glow: (0.75, 0.2, 0xFFE2C8, 0.55)),
+            Look(sky: [0x6A7AB0, 0x9AA2CC, 0xD8C8DC], hills: [0xC8D4EA, 0xA4B4D4, 0x8494BC], glow: (0.25, 0.3, 0xFFE2B0, 0.5)),
+            Look(sky: [0x101A3E, 0x26346A, 0x54508A], hills: [0x3A4A78, 0x2A3862, 0x1E2A4E], glow: (0.7, 0.16, 0xFFF4D8, 0.4), moon: true),
+            legend,
+        ]
         case .village: return [
             Look(sky: [0xBEE0F0, 0xE8F0E2, 0xF8F0D8], hills: [0xB2D48A, 0x98C270, 0x82AE5E], glow: (0.8, 0.1, 0xFFF2B8, 0.5)),
             Look(sky: [0xA8D8EC, 0xDCEEE4, 0xF4F0D6], hills: [0xA6CC80, 0x8AB868, 0xB89A70], glow: (0.18, 0.08, 0xFFF6D0, 0.55)),
@@ -156,7 +163,7 @@ struct PathBackdrop: View {
         switch (land, z) {
         case (.forest, 1), (.prehistoric, 0), (.savanna, 0), (.zen, 0), (.farm, 1), (.village, 0): rays(&c, size, t: t)
         case (.forest, 3): sparkleSky(&c, size, t: t, count: 18, colors: [0xBFF6FF, 0xFFC8F0])
-        case (.savanna, 3), (.zen, 3), (.farm, 3), (.village, 3): sparkleSky(&c, size, t: t, count: 30, colors: [0xFFF6E0, 0xFFFFFF])
+        case (.savanna, 3), (.zen, 3), (.farm, 3), (.village, 3), (.santa, 2): sparkleSky(&c, size, t: t, count: 30, colors: [0xFFF6E0, 0xFFFFFF])
         case (.arctic, 3):
             sparkleSky(&c, size, t: t, count: 34, colors: [0xDFFBFF, 0xFFFFFF])
             auroraBand(&c, size, t: t, colors: [0x5CF2A8, 0x6AD8FF])
@@ -242,6 +249,13 @@ struct PathBackdrop: View {
         case (.farm, 3, 1): stringLights(&c, size, r, t: t)
         case (.farm, 3, 2): pumpkins(&c, size, r, t: t)
         case (.farm, 4, 0): windmills(&c, size, r, x: [0.3], color: Color(hex: 0x1A1836), t: t)
+        // Villaggio di Babbo Natale
+        case (.santa, 1, 0): barns(&c, size, r, x: [0.24, 0.7], color: Color(hex: 0xB8563E), lit: false)
+        case (.santa, 2, 0): barns(&c, size, r, x: [0.2, 0.52, 0.8], color: Color(hex: 0x3A3A5E), lit: true)
+        case (.santa, 2, 1): stringLights(&c, size, r, t: t)
+        case (.santa, 3, 0): barns(&c, size, r, x: [0.22, 0.6], color: Color(hex: 0x16203E), lit: true)
+        case (.santa, 3, 1): stringLights(&c, size, r, t: t)
+        case (.santa, 4, 0): barns(&c, size, r, x: [0.5], color: Color(hex: 0x1A1836), lit: true)
         // Villaggio
         case (.village, 0, 1): fences(&c, size, r, color: Color(hex: 0xB08A60))
         case (.village, 0, 2): bushes(&c, size, r, color: Color(hex: 0x6EA052))
@@ -275,6 +289,7 @@ struct PathBackdrop: View {
         case (.savanna, 2): drifters(&c, size, t: t, count: 10, color: 0xFFE6B0, size: 2.4, rise: false, glow: false)
         case (.savanna, 3): drifters(&c, size, t: t, count: 18, color: 0xFFE27A, size: 1.8, rise: false, glow: true)
         case (.arctic, 0), (.arctic, 1), (.arctic, 2): snow(&c, size, t: t, count: z == 2 ? 40 : 26)
+        case (.santa, _): snow(&c, size, t: t, count: z >= 2 ? 40 : 26)
         case (.arctic, 3): drifters(&c, size, t: t, count: 18, color: 0xBFFFF0, size: 1.6, rise: true, glow: true)
         case (.zen, 0), (.zen, 1): falling(&c, size, t: t, colors: [0xF6B8CC, 0xFFDCE6], count: 12)
         case (.zen, 2): falling(&c, size, t: t, colors: [0xD8503E, 0xF08A3A], count: 10)

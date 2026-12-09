@@ -3,7 +3,7 @@ import Foundation
 /// I mondi tra cui scegliere: ognuno ha le sue zone, le sue piante, i suoi animali e il suo terreno.
 /// Gli id di piante e animali sono unici fra tutti i mondi, così le ricerche per id restano globali.
 enum Habitat: String, CaseIterable, Identifiable {
-    case forest, prehistoric, savanna, arctic, zen, farm, village
+    case forest, prehistoric, savanna, arctic, zen, farm, village, santa
 
     var id: String { rawValue }
 
@@ -16,6 +16,7 @@ enum Habitat: String, CaseIterable, Identifiable {
         case .zen: return L("Giardino zen")
         case .farm: return L("Fattoria")
         case .village: return L("Villaggio")
+        case .santa: return L("Villaggio di Babbo Natale")
         }
     }
 
@@ -28,6 +29,7 @@ enum Habitat: String, CaseIterable, Identifiable {
         case .zen: return L("Bambù, carpe koi, lanterne e panda rossi.")
         case .farm: return L("Frutteti, mulini, mucche e galline.")
         case .village: return L("Capanne, botteghe, la piazza e il campanile.")
+        case .santa: return L("Neve, pan di zenzero, elfi e renne.")
         }
     }
 
@@ -43,6 +45,7 @@ enum Habitat: String, CaseIterable, Identifiable {
         case .zen: return zenPhases
         case .farm: return farmPhases
         case .village: return villagePhases
+        case .santa: return santaPhases
         }
     }
 
@@ -55,6 +58,7 @@ enum Habitat: String, CaseIterable, Identifiable {
         case .zen: return zenSpecies
         case .farm: return farmSpecies
         case .village: return villageSpecies
+        case .santa: return santaSpecies
         }
     }
 
@@ -67,6 +71,7 @@ enum Habitat: String, CaseIterable, Identifiable {
         case .zen: return zenFlora
         case .farm: return farmFlora
         case .village: return villageFlora
+        case .santa: return santaFlora
         }
     }
 
@@ -79,6 +84,7 @@ enum Habitat: String, CaseIterable, Identifiable {
         case .zen: return zenAnimals
         case .farm: return farmAnimals
         case .village: return villageAnimals
+        case .santa: return santaAnimals
         }
     }
 
@@ -94,6 +100,7 @@ enum Habitat: String, CaseIterable, Identifiable {
         case .zen: return "source-zen"
         case .farm: return "source-farm"
         case .village: return "source-village"
+        case .santa: return "source-santa"
         }
     }
 
@@ -106,6 +113,7 @@ enum Habitat: String, CaseIterable, Identifiable {
         case .zen: return L("Vasca di pietra")
         case .farm: return L("Fontanile")
         case .village: return L("Lavatoio")
+        case .santa: return L("Fontana ghiacciata")
         }
     }
 
@@ -119,6 +127,7 @@ enum Habitat: String, CaseIterable, Identifiable {
         case .zen: return L("Il cratere è guarito: ora è un laghetto di fiori di loto.")
         case .farm: return L("Il cratere è guarito: ora è uno stagno dove le anatre fanno il bagno.")
         case .village: return L("Il cratere è guarito: ora è il laghetto del paese.")
+        case .santa: return L("Il meteorite ha sciolto la neve: ora è una pozza calda dove tutti si scaldano le zampe.")
         }
     }
 
@@ -132,6 +141,7 @@ enum Habitat: String, CaseIterable, Identifiable {
         case .zen: return "pika"
         case .farm: return "hen"
         case .village: return "cat"
+        case .santa: return "snowbunny"
         }
     }
 
@@ -140,12 +150,12 @@ enum Habitat: String, CaseIterable, Identifiable {
         switch self {
         case .forest, .savanna, .zen, .farm, .village: return "firefly"
         case .prehistoric: return "glowbeetle"
-        case .arctic: return nil
+        case .arctic, .santa: return nil
         }
     }
 
     /// Dove la pioggia e i temporali arrivano come neve e bufere.
-    var snowy: Bool { self == .arctic }
+    var snowy: Bool { self == .arctic || self == .santa }
 
     /// L'isola d'esempio della scelta del mondo: composta a mano, sempre uguale.
     var showcase: Showcase {
@@ -157,6 +167,7 @@ enum Habitat: String, CaseIterable, Identifiable {
         case .zen: return .zen
         case .farm: return .farm
         case .village: return .village
+        case .santa: return .santa
         }
     }
 
@@ -190,6 +201,10 @@ enum Habitat: String, CaseIterable, Identifiable {
             return Terrain(top: [0xA6CC6E, 0xA0C668, 0xAED276, 0x9AC062],
                            left: [0xC2A47A, 0x94785A, 0x6A5A50], right: [0xA4885E, 0x7A6248, 0x564840], grit: 0x6E5A44,
                            rock: [0x8E8478, 0x706860, 0x524C4A], rockDark: 0x2A2624, rockLit: 0xFFE2B8, surface: .meadow)
+        case .santa:
+            return Terrain(top: [0xF6F9FC, 0xF0F5FA, 0xF9FBFD, 0xECF2F8],
+                           left: [0xD6E6F2, 0xA8C2DA, 0x7A8EAE], right: [0xBAD2E6, 0x8CA8C4, 0x62769A], grit: 0x6A82A2,
+                           rock: [0x7A6A7A, 0x5E5066, 0x44384E], rockDark: 0x221A2E, rockLit: 0xFFE2C8, surface: .snow)
         }
     }
 }
@@ -211,7 +226,7 @@ let allSpecies: [Species] = Habitat.allCases.flatMap(\.species)
 let allAnimals: [AnimalSpecies] = Habitat.allCases.flatMap(\.animals)
 let allFlora: [Flora] = Habitat.allCases.flatMap(\.flora)
 
-let evolutions: [String: Evolution] = [forestEvolutions, prehistoricEvolutions, savannaEvolutions, arcticEvolutions, zenEvolutions, farmEvolutions, villageEvolutions]
+let evolutions: [String: Evolution] = [forestEvolutions, prehistoricEvolutions, savannaEvolutions, arcticEvolutions, zenEvolutions, farmEvolutions, villageEvolutions, santaEvolutions]
     .reduce(into: [:]) { all, part in all.merge(part) { a, _ in a } }
 
 /// Per articoli e accordi: "la prima Sequoia", "i primi Equiseti".
@@ -224,7 +239,9 @@ let feminineSpecies: Set<String> = ["oak", "birch", "spring", "waterfall", "lant
                                     "azalea", "stonelantern", "bamboofountain", "teahouse", "pagoda",
                                     "haybale", "barn", "vineyard", "carousel", "wishfountain", "hydrangea", "carrots", "pumpkins",
                                     "hut", "woodshed", "woodhouse", "bakery", "squareoak", "stonehouse", "forge", "inn",
-                                    "squarefountain", "clocktower"]
+                                    "squarefountain", "clocktower",
+                                    "elftent", "giftpile", "gingerhouse", "reindeerstable", "letterbox", "toyworkshop", "icerink",
+                                    "chestnutstall", "sleighshed", "icecarousel", "santahouse", "polarstar"]
 let pluralSpecies: Set<String> = ["flowers", "glowshroom", "horsetail", "kopje", "moonflower", "storystones",
                                   "lichen", "cloudberry", "tundra", "auroraflower",
                                   "zenstones", "lotus", "hydrangea", "hozuki",
@@ -244,10 +261,13 @@ let feminineAnimals: Set<String> = ["meganeura", "ammonite", "giantammonite", "m
                                     "goldenhen", "mooncow", "silkie", "cintapig", "goldduck", "blacksheep", "highlandcow",
                                     "farmgoose", "littleowl", "swallow", "brownhare", "coypu", "stonemarten", "greattit",
                                     "vanessa", "kid", "villagegoose", "chimneystork", "jackdaw", "whitedove", "bluetit",
-                                    "blackstork", "snail", "weasel"]
+                                    "blackstork", "snail", "weasel",
+                                    "coaltit", "sleighreindeer", "letterdove", "snowowlet", "rednose", "starreindeer",
+                                    "snowfox", "silverfox", "goldtit", "goldreindeerkid", "crestedtit",
+                                    "farmer", "grandma", "child", "clockmaker"]
 
 /// Due righe sulle abitudini di ogni specie, per la sua scheda.
-let animalHabits: [String: String] = [forestHabits, prehistoricHabits, savannaHabits, arcticHabits, zenHabits, farmHabits, villageHabits]
+let animalHabits: [String: String] = [forestHabits, prehistoricHabits, savannaHabits, arcticHabits, zenHabits, farmHabits, villageHabits, santaHabits]
     .reduce(into: [:]) { all, part in all.merge(part) { a, _ in a } }
 
 extension Habit {

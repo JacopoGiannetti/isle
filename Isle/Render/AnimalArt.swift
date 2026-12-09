@@ -14,6 +14,7 @@ enum AnimalArt {
     static func body(_ l: Look, id: String) -> ArtImage {
         let w = l.bodyW + 16, h = l.bodyH + 16 + l.neck * 2 + bodyTopPad(l)
         let cx = w / 2, cy = h - 8 - l.bodyH / 2
+        if let p = l.person { return personBody(l, p, w: w, h: h, cx: cx, cy: cy) }
         if id == "stagbeetle" {
             return Paint.image(w, h, base: h - cy) { g in
                 let main = c(l.body)
@@ -114,11 +115,13 @@ enum AnimalArt {
 
     static func neckTop(_ l: Look) -> CGPoint {
         // Posizione della testa rispetto al centro del corpo (coordinate SpriteKit, y in su).
+        if l.person != nil { return CGPoint(x: l.bodyW * 0.08, y: l.bodyH * 0.5 + l.headR * 0.62) }
         if l.neck > 0 { return CGPoint(x: l.bodyW * 0.44, y: l.bodyH * 0.25 + l.neck) }
         return CGPoint(x: l.bodyW * 0.42, y: l.bodyH * 0.22)
     }
 
     static func head(_ l: Look, id: String, sleeping: Bool = false) -> ArtImage {
+        if let p = l.person { return personHead(l, p, sleeping: sleeping) }
         let r0 = l.headR
         let (padX, padTop, padBottom) = headPad(l)
         let w = r0 * 2 + r0 * l.snout + 22 + padX * 2, h = r0 * 2 + 26 + padTop + padBottom
@@ -328,6 +331,7 @@ enum AnimalArt {
     }
 
     static func eyeOffset(_ l: Look) -> CGPoint {
+        if l.person != nil { return CGPoint(x: l.headR * 0.36, y: l.headR * 0.02) }
         if l.snout <= 0.15 && l.ears == .none { return CGPoint(x: l.headR * 0.45, y: l.headR * 0.85) }
         return CGPoint(x: l.headR * 0.38, y: l.headR * 0.08)
     }
@@ -343,6 +347,7 @@ enum AnimalArt {
     }
 
     static func leg(_ l: Look, far: Bool) -> ArtImage {
+        if let p = l.person { return personLeg(l, p, far: far) }
         let w: CGFloat = l.biped ? max(3.4, l.bodyW * 0.19) : max(2.6, l.bodyW * 0.13), len = l.legLen + 3
         return Paint.image(w + 2, len + 2, base: len + 1) { g in
             let fur = l.pattern == .panda ? c(l.dark) : c(l.body)

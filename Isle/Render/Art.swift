@@ -192,6 +192,7 @@ enum Art {
         case "source-zen": return sourcePond(.zen)
         case "source-farm": return sourcePond(.farm)
         case "source-village": return sourcePond(.village)
+        case "source-santa": return sourcePond(.santa)
         case "willow": return willow(rare)
         case "wisteria": return wisteria(rare)
         case "bluefir": return fir(rare ? 0xB3C6D3 : 0x4F86A8, snow: false, tall: true)
@@ -456,6 +457,7 @@ enum Art {
         case .zen: (stones, cap, lights) = ([0x84848E, 0x96969E, 0x6E6E7A], 0x7FAE5E, 0xFFD89A)
         case .farm: (stones, cap, lights) = ([0xB49A7E, 0xC4AA8C, 0x9C8268], 0x8CC25A, 0xFFE7A0)
         case .village: (stones, cap, lights) = ([0xB4AEA4, 0xC8C2B6, 0x9A948C], 0x9AC062, 0xFFE7A0)
+        case .santa: (stones, cap, lights) = ([0x9AAAC4, 0xAEBCD2, 0x8496B4], 0xFAFCFF, 0xFFE7A0)
         }
         return Paint.image(56, 34, base: 17) { g in
             let cx: CGFloat = 28, cy: CGFloat = 17
@@ -1064,8 +1066,8 @@ enum Art {
                     Paint.stroke(g, p, UIColor(hex: 0x8AA64A), 1)
                 }
             }
-        case .prehistoric, .arctic:
-            let snow = land == .arctic
+        case .prehistoric, .arctic, .santa:
+            let snow = land != .prehistoric
             Paint.fill(g, Paint.ellipse(cx, cy + 1, 34, 17), snow ? UIColor(hex: 0xE4EEF7) : UIColor(hex: 0x4A3A3E))
             Paint.fill(g, Paint.ellipse(cx, cy + 1.8, 31, 15), snow ? UIColor(hex: 0xBCD2E4) : UIColor(hex: 0x2E2428))
             let water = Paint.ellipse(cx, cy + 1.5, 27, 12.5)
