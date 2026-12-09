@@ -57,29 +57,6 @@ extension Art {
         drift(g, cx, gy, half * 0.6, 2.4)
     }
 
-    /// Un elfo, piccolo e fermo: gli elfi veri stanno dentro a lavorare, questo è quello che si affaccia.
-    private static func elf(_ g: CGContext, _ x: CGFloat, _ y: CGFloat, suit: UIColor = UIColor(hex: 0x3E9A5A), hat: UIColor = UIColor(hex: 0xE23A3A)) {
-        let skin = UIColor(hex: 0xF6D2B0)
-        for dx in [-1.3, 1.3] as [CGFloat] {
-            Paint.fill(g, vr(x + dx - 0.8, y - 3, 1.6, 3), suit.shade(0.3))
-            Paint.fill(g, Paint.ellipse(x + dx + 0.5, y, 1.5, 0.8), UIColor(hex: 0x4A3424))
-        }
-        Paint.fill(g, CGPath(roundedRect: CGRect(x: x - 2.6, y: y - 7.6, width: 5.2, height: 5.2), cornerWidth: 1.6, cornerHeight: 1.6, transform: nil), suit)
-        Paint.fill(g, vr(x - 2.6, y - 4.6, 5.2, 1), UIColor(hex: 0x2A2A32))
-        Paint.fill(g, Paint.circle(x, y - 4.1, 0.6), UIColor(hex: 0xF2C84A))
-        // Le orecchie a punta, la faccia e il cappello col pompon
-        Paint.fill(g, vpoly([(x - 2.4, y - 10.4), (x - 4.6, y - 11.6), (x - 2.6, y - 9)]), skin)
-        Paint.fill(g, vpoly([(x + 2.4, y - 10.4), (x + 4.6, y - 11.6), (x + 2.6, y - 9)]), skin)
-        Paint.fill(g, Paint.circle(x, y - 9.8, 2.8), skin)
-        Paint.fill(g, Paint.circle(x - 1, y - 9.8, 0.45), UIColor(hex: 0x2A2A32))
-        Paint.fill(g, Paint.circle(x + 1, y - 9.8, 0.45), UIColor(hex: 0x2A2A32))
-        Paint.fill(g, Paint.circle(x - 1.7, y - 8.8, 0.6), UIColor(hex: 0xF2A0A0, alpha: 0.8))
-        Paint.fill(g, Paint.circle(x + 1.7, y - 8.8, 0.6), UIColor(hex: 0xF2A0A0, alpha: 0.8))
-        Paint.fill(g, vpoly([(x - 2.9, y - 11.2), (x + 2.9, y - 11.2), (x + 1.6, y - 16.4)]), hat)
-        Paint.fill(g, vr(x - 3.1, y - 12, 6.2, 1.3), UIColor(hex: 0xFAFAFA))
-        Paint.fill(g, Paint.circle(x + 1.8, y - 16.6, 1.1), UIColor(hex: 0xFAFAFA))
-    }
-
     private static let bulbs: [UInt32] = [0xFFD27A, 0xF25A5A, 0x5AB8F2, 0xFFF0B0, 0x7AD88A]
 
     /// Lucine colorate sparse su un abete (posizioni fisse dal seme).
@@ -149,7 +126,6 @@ extension Art {
             let flap = vpoly([(cx - 1, 20), (cx - 6, gy), (cx + 4, gy)])
             Paint.fill(g, flap, UIColor(hex: 0x3A2418))
             Paint.radial(g, [UIColor(hex: 0xFFD27A), UIColor(hex: 0xFFD27A, alpha: 0)], CGPoint(x: cx - 1, y: gy - 2), 7, clip: flap)
-            elf(g, cx - 1, gy + 0.5, suit: UIColor(hex: rare ? 0x3E9A5A : 0xC8483E), hat: UIColor(hex: rare ? 0x3E9A5A : 0xE23A3A))
             // Il campanellino in cima, e la neve
             Paint.fill(g, Paint.circle(cx, 7, 2.4), UIColor(hex: 0xF2C84A))
             Paint.fill(g, Paint.circle(cx - 0.7, 6.3, 0.8), UIColor.white.alpha(0.8))
@@ -405,7 +381,6 @@ extension Art {
             }
             Paint.fill(g, Paint.circle(c.apex, c.top - 8, 1.6), UIColor(hex: 0xC8483E))
             drift(g, c.x - 2, gy, 7, 2.4)
-            elf(g, c.x + 24, gy + 1)
             if rare {
                 // Il trenino che gira davanti
                 let track = Paint.ellipse(37, gy + 5, 30, 5)
@@ -616,7 +591,6 @@ extension Art {
             Paint.stroke(g, vr(c.x + 7, gy - 19, 34, 19), UIColor(hex: 0xF4EEE0), 1)
             Paint.fill(g, Paint.circle(c.apex, c.top - 7, 2.6), UIColor(hex: 0xFFE7A0))
             Paint.stroke(g, Paint.circle(c.apex, c.top - 7, 2.6), UIColor(hex: 0xF4EEE0), 0.8)
-            elf(g, c.x + 14, gy - 1)
             // La slitta, mezza fuori
             sleigh(g, c.x + 22, gy + 5, UIColor(hex: rare ? 0xF2C84A : 0xC8322E))
             if rare { star(g, c.x + 50, gy - 10, 2, UIColor(hex: 0xFFF2B0)); star(g, c.x + 26, gy - 8, 1.4, UIColor(hex: 0xFFF2B0)) }

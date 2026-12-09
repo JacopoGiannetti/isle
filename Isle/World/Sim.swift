@@ -1099,7 +1099,7 @@ private struct State {
             // Le persone rare non sono "un animale raro": arrivano come le altre, ma con l'avviso dorato.
             note(t, Lf(sp.feminine ? "arr.f" : "arr.m", L(name), article(sp), sp.name), focus: a.id, rare: true, kind: .arrival)
         } else if sp.rare {
-            note(t, Lf(sp.feminine ? "rare.f" : "rare.m", L(name), article(sp), sp.name),
+            note(t, Lf(h.land.word(sp.feminine ? "rare.f" : "rare.m"), L(name), article(sp), sp.name),
                  focus: a.id, rare: true, kind: .arrival)
         } else {
             note(t, Lf(sp.feminine ? "arr.f" : "arr.m", L(name), article(sp), sp.name), focus: a.id, kind: .arrival)

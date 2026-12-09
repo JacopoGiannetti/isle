@@ -332,7 +332,7 @@ struct WorldView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 } else if w.storm > 0 {
                     StormInfo.header(L("Tempesta perché manchi da un po'"), nil)
-                    StormInfo.Stages(current: w.storm, snowy: w.habitat.snowy)
+                    StormInfo.Stages(current: w.storm, snowy: w.habitat.snowy, land: w.habitat)
                     Text(quit ? L("Basta una risposta per far tornare il sole.") : L("Basta segnare «Fatto» per far tornare il sole."))
                         .font(.cozy(14, .bold)).foregroundStyle(Theme.ink)
                 } else if let f = c.forecast {
@@ -753,7 +753,7 @@ struct WorldView: View {
                     } label: {
                         HStack(spacing: 10) {
                             Image(uiImage: Thumbs.seed).resizable().scaledToFit().frame(width: 22, height: 22)
-                            Text(h.seedsPending == 1 ? L("Pianta il tuo seme") : Lf("Pianta i tuoi %d semi", h.seedsPending))
+                            Text(h.seedsPending == 1 ? L(h.land.word("Pianta il tuo seme")) : Lf(h.land.word("Pianta i tuoi %d semi"), h.seedsPending))
                         }
                     }
                     .buttonStyle(PrimaryButton())

@@ -27,12 +27,12 @@ struct CravingView: View {
                 Text(L("Il meteorite cadrebbe qui.")).font(.cozy(22, .bold)).foregroundStyle(Theme.ink)
                 VStack(alignment: .leading, spacing: 6) {
                     if l.elements > 0 {
-                        loss("tree.fill", l.elements == 1 ? L("Una pianta") : Lf("Fino a %d piante", l.elements))
+                        loss("tree.fill", l.elements == 1 ? L(controller.world.habitat.word("Una pianta")) : Lf(controller.world.habitat.word("Fino a %d piante"), l.elements))
                     }
                     if !l.rare.isEmpty { loss("sparkles", Lf("Forse anche %@", Sim.list(l.rare))) }
                     if !l.animals.isEmpty {
                         let n = min(l.animals.count, Sim.meteorAnimals)
-                        loss("pawprint.fill", n == 1 ? L("Un animale lascerebbe l'isola") : Lf("Fino a %d animali lascerebbero l'isola", n))
+                        loss("pawprint.fill", n == 1 ? L(controller.world.habitat.word("Un animale lascerebbe l'isola")) : Lf(controller.world.habitat.word("Fino a %d animali lascerebbero l'isola"), n))
                     }
                 }
                 Text(L("La voglia dura pochi minuti. Respiriamo insieme.")).font(.cozy(15)).foregroundStyle(Theme.muted)

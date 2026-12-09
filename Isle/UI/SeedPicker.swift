@@ -14,7 +14,7 @@ struct SeedPicker: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L(w.habitat.word("Cosa pianti?"))).font(.cozy(28, .bold)).foregroundStyle(Theme.ink)
                     if let h {
-                        Text(h.seedsPending == 1 ? L("Hai un seme. Se non lo pianti entro domani, lo pianta il vento.") : Lf("Hai %d semi.", h.seedsPending))
+                        Text(h.seedsPending == 1 ? L(w.habitat.word("Hai un seme. Se non lo pianti entro domani, lo pianta il vento.")) : Lf("Hai %d semi.", h.seedsPending))
                             .font(.cozy(15)).foregroundStyle(Theme.muted)
                         ForEach(Array(h.pendingBonus.enumerated()), id: \.offset) { _, b in
                             BonusSeedTag(bonus: b).padding(.top, 4)

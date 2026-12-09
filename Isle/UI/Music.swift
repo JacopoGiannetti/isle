@@ -70,7 +70,7 @@ final class Music {
             old.setVolume(0, fadeDuration: 0.7)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { old.stop() }
         }
-        guard let url = Bundle.main.url(forResource: track, withExtension: "m4a", subdirectory: "Music"),
+        guard let url = Bundle.main.url(forResource: Sound.file(track), withExtension: "m4a", subdirectory: "Music"),
               let next = try? AVAudioPlayer(contentsOf: url) else { return }
         try? AVAudioSession.sharedInstance().setActive(true)
         next.numberOfLoops = -1
@@ -220,9 +220,24 @@ final class Ambience {
     }
 
     private static func player(_ name: String) -> AVAudioPlayer? {
-        guard let url = Bundle.main.url(forResource: name, withExtension: "m4a", subdirectory: "Sounds") else { return nil }
+        guard let url = Bundle.main.url(forResource: Sound.file(name), withExtension: "m4a", subdirectory: "Sounds") else { return nil }
         try? AVAudioSession.sharedInstance().setActive(true)
         return try? AVAudioPlayer(contentsOf: url)
+    }
+}
+
+/// I mondi che non hanno ancora musica e sottofondo propri prendono in prestito quelli del mondo più vicino:
+/// il Villaggio suona come la Fattoria, il Villaggio di Babbo Natale come le Terre dei ghiacci.
+enum Sound {
+    private static let borrowed = ["village": "farm", "santa": "arctic"]
+
+    /// Il nome del file da aprire per un brano ("village") o un sottofondo ("bed-village-day").
+    static func file(_ name: String) -> String {
+        for (land, from) in borrowed {
+            if name == land { return from }
+            if name.hasPrefix("bed-\(land)-") { return name.replacingOccurrences(of: "bed-\(land)-", with: "bed-\(from)-") }
+        }
+        return name
     }
 }
 

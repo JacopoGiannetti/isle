@@ -31,14 +31,14 @@ struct TutorialView: View {
                  text: L("Per ora è piccola. Ogni giorno in cui ce la fai si allarga, e la vita arriva da sola."),
                  colors: [0xBFE6EE, 0x8CCFDD], art: .island),
             ask,
-            Page(title: L("Semi e animali"),
-                 text: L("Scegli tu cosa piantare. Ogni pianta attira animali diversi: la quercia porta scoiattoli, i fiori portano conigli. Più l'isola cresce, più animali ci stanno."),
+            Page(title: L(habit.land.word("Semi e animali")),
+                 text: L(habit.land.word("Scegli tu cosa piantare. Ogni pianta attira animali diversi: la quercia porta scoiattoli, i fiori portano conigli. Più l'isola cresce, più animali ci stanno.")),
                  colors: [0xD5EDB8, 0x9CCB86], art: .seeds),
             Page(title: L("Le varianti rare"),
-                 text: L("Ogni tanto un seme sboccia in una variante rara. È l'unico modo per attirare gli animali rari: chissà chi arriverà."),
+                 text: L(habit.land.word("Ogni tanto un seme sboccia in una variante rara. È l'unico modo per attirare gli animali rari: chissà chi arriverà.")),
                  colors: [0xE3D2F5, 0xB596DE], art: .rare),
             Page(title: L("Si comincia"),
-                 text: Lf("Hai %d semi per cominciare. Piantali e guarda cosa succede.", Habit.startSeeds),
+                 text: Lf(habit.land.word("Hai %d semi per cominciare. Piantali e guarda cosa succede."), Habit.startSeeds),
                  colors: [0xFBE3A6, 0xF2B865], art: .start),
         ]
     }
@@ -78,7 +78,7 @@ struct TutorialView: View {
                 }
                 .animation(.spring(duration: 0.4), value: page)
                 .padding(.bottom, 16)
-                Button(last ? L("Pianta i primi semi") : L("Avanti")) {
+                Button(last ? L(habit.land.word("Pianta i primi semi")) : L("Avanti")) {
                     if last { finish(plant: true) } else { withAnimation(.spring(duration: 0.45)) { page += 1 } }
                 }
                 .buttonStyle(PrimaryButton())
@@ -339,9 +339,9 @@ struct WelcomeCard: View {
                         }
                     }
                     VStack(alignment: .leading, spacing: 10) {
-                        row("leaf.fill", Theme.green, L("Ogni pianta attira certi animali. Nel Sentiero vedi quali."))
+                        row("leaf.fill", Theme.green, L(controller.world.habitat.word("Ogni pianta attira certi animali. Nel Sentiero vedi quali.")))
                         row("house.fill", Theme.peach, L("Gli altri arriveranno da soli, quando troveranno cibo, riparo o acqua. Più l'isola cresce, più ce ne stanno."))
-                        row("sparkles", Theme.rarity(.rare), L("A volte un seme diventa una variante rara: è l'unico modo per attirare gli animali rari."))
+                        row("sparkles", Theme.rarity(.rare), L(controller.world.habitat.word("A volte un seme diventa una variante rara: è l'unico modo per attirare gli animali rari.")))
                     }
                     HStack(spacing: 10) {
                         Button(L("Apri il Sentiero"), action: onPath).buttonStyle(SoftButton())

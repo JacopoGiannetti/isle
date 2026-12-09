@@ -54,22 +54,20 @@ struct HabitCalendar: View {
                 Spacer(minLength: 0)
                 arrow("chevron.right", enabled: index < count - 1, label: L("Mese successivo")) { go(index + 1, count) }
             }
-            grid(start, log)
-                .id(start)
-                .transition(.asymmetric(insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
-                                        removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
+            // Pagine vere da sfogliare: così il dito in verticale scorre sempre la scheda, anche partendo dai giorni.
+            TabView(selection: Binding(get: { index }, set: { page = $0 })) {
+                ForEach(Array(log.months.enumerated()), id: \.offset) { i, m in
+                    grid(m, log).frame(maxHeight: .infinity, alignment: .top).tag(i)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .frame(height: 18 + CGFloat(log.rows(start).count) * (DayCell.side + 5))
+            .animation(.spring(duration: 0.35), value: index)
             tally(start, log)
         }
         .padding(16)
         .glass(26, tint: 0.9)
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .contentShape(Rectangle())
-        .highPriorityGesture(
-            DragGesture(minimumDistance: 24).onEnded { g in
-                guard abs(g.translation.width) > abs(g.translation.height) * 1.5, abs(g.translation.width) > 50 else { return }
-                go(index + (g.translation.width < 0 ? 1 : -1), count)
-            }
-        )
         .sensoryFeedback(.selection, trigger: index)
     }
 

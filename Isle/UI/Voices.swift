@@ -172,6 +172,21 @@ final class Voices {
         "goldredpanda": "redpanda", "silverpika": "pika", "whitewarbler": "bushwarbler", "yellowwagtail": "wagtail",
         "goldkoi": "koi", "goldpheasant": "greenpheasant", "whitepeacock": "peacock", "silvercrane": "crane",
         // fattoria
+        // villaggio: versi di animali già registrati, il più simile possibile
+        "cat": "iriomotecat", "gingercat": "iriomotecat", "whitecat": "iriomotecat", "mutt": "dog", "hound": "dog", "poodle": "dog",
+        "puppy": "dog", "rooster": "hen", "pigeon": "turtledove", "whitedove": "turtledove", "fantail": "turtledove",
+        "housemouse": "woodmouse", "kid": "goat", "mule": "donkey", "starling": "blackbird", "villagegoose": "duck",
+        "chimneystork": "stork", "blackstork": "stork", "drafthorse": "horse", "jackdaw": "magpie", "mallard": "duck",
+        "tawnyowl": "owl", "cuckoo": "turtledove", "bluetit": "variedtit", "goldsquirrel": "squirrel", "redsquirrel": "squirrel",
+        "muteswan": "swan", "weasel": "marten", "housemartin": "sparrow", "nightingale": "robin", "albatross": "tern",
+        // villaggio di Babbo Natale
+        "xmasrobin": "robin", "sleddog": "arcticwolf", "snowbunny": "arctichare", "snowmouse": "lemming", "giftmouse": "lemming",
+        "coaltit": "variedtit", "goldtit": "variedtit", "crestedtit": "variedtit", "sleighreindeer": "reindeer", "rednose": "reindeer",
+        "goldreindeerkid": "reindeer", "starreindeer": "silverreindeer", "postowl": "owl", "snowowlet": "owl", "bullfinchwinter": "bullfinch",
+        "letterdove": "turtledove", "polarcub": "polarbear", "chipmunk": "squirrel", "shedcat": "iriomotecat", "biscuitcat": "iriomotecat",
+        "icepony": "horse", "snowfox": "arcticfox", "silverfox": "arcticfox", "sweethedgehog": "hedgehog", "sugarhedgehog": "hedgehog",
+        "woodbeaver": "beaver", "teddy": "honeybear", "sleepydormouse": "woodmouse", "redcardinal": "bullfinch", "waxwing": "redpoll",
+        "raccoon": "tanuki", "skatepenguin": "puffin", "snowleopardcub": "lynx",
         "whitemouse": "fieldmouse", "silkie": "hen", "cintapig": "pig", "goldduck": "whiteduck",
         "blacksheep": "sheep", "palomino": "horse", "highlandcow": "cow",
     ]

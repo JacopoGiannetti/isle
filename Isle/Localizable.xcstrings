@@ -101705,6 +101705,671 @@
         }
       }
     },
+    "Semi e abitanti" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Samen und Bewohner"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seeds and Residents"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semillas y habitantes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Graines et habitants"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semi e abitanti"
+          }
+        }
+      }
+    },
+    "Scegli tu cosa costruire. Ogni edificio attira abitanti diversi: chi ci vive, chi ci lavora e qualche animale curioso. Più l'isola cresce, più abitanti ci stanno." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du entscheidest, was du baust. Jedes Gebäude lockt andere Bewohner an: wer dort wohnt, wer dort arbeitet und ein paar neugierige Tiere. Je größer die Insel, desto mehr Bewohner haben Platz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You choose what to build. Every building attracts different residents: those who live there, those who work there and a few curious animals. The bigger the island, the more residents it holds."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tú eliges qué construir. Cada edificio atrae a habitantes distintos: quien vive allí, quien trabaja allí y algún animal curioso. Cuanto más crece la isla, más habitantes caben."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C'est toi qui choisis quoi construire. Chaque bâtiment attire des habitants différents : ceux qui y vivent, ceux qui y travaillent et quelques animaux curieux. Plus l'île grandit, plus elle accueille d'habitants."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli tu cosa costruire. Ogni edificio attira abitanti diversi: chi ci vive, chi ci lavora e qualche animale curioso. Più l'isola cresce, più abitanti ci stanno."
+          }
+        }
+      }
+    },
+    "Ogni tanto un seme diventa una variante rara. È l'unico modo per attirare gli abitanti rari: chissà chi arriverà." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ab und zu wird aus einem Samen eine seltene Variante. Nur so lockst du seltene Bewohner an: Wer weiß, wer kommt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now and then a seed turns into a rare variant. It's the only way to attract rare residents: who knows who will show up."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De vez en cuando una semilla se convierte en una variante rara. Es la única forma de atraer a los habitantes raros: a saber quién llegará."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De temps en temps, une graine devient une variante rare. C'est le seul moyen d'attirer les habitants rares : qui sait qui arrivera."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ogni tanto un seme diventa una variante rara. È l'unico modo per attirare gli abitanti rari: chissà chi arriverà."
+          }
+        }
+      }
+    },
+    "Hai %d semi per cominciare. Usali e guarda cosa succede." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast %d Samen für den Anfang. Benutze sie und schau, was passiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have %d seeds to start with. Use them and see what happens."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tienes %d semillas para empezar. Úsalas y mira qué pasa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu as %d graines pour commencer. Utilise-les et regarde ce qui se passe."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hai %d semi per cominciare. Usali e guarda cosa succede."
+          }
+        }
+      }
+    },
+    "Usa i primi semi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ersten Samen benutzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use your first seeds"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa las primeras semillas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilise les premières graines"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa i primi semi"
+          }
+        }
+      }
+    },
+    "Ogni edificio attira certi abitanti. Nel Sentiero vedi quali." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jedes Gebäude lockt bestimmte Bewohner an. Im Pfad siehst du, welche."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every building attracts certain residents. The Path shows you which."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada edificio atrae a ciertos habitantes. En el Sendero ves cuáles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque bâtiment attire certains habitants. Le Sentier te montre lesquels."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ogni edificio attira certi abitanti. Nel Sentiero vedi quali."
+          }
+        }
+      }
+    },
+    "A volte un seme diventa una variante rara: è l'unico modo per attirare gli abitanti rari." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manchmal wird ein Samen zu einer seltenen Variante: Nur so lockst du seltene Bewohner an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sometimes a seed becomes a rare variant: it's the only way to attract rare residents."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A veces una semilla se convierte en una variante rara: es la única forma de atraer a los habitantes raros."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parfois une graine devient une variante rare : c'est le seul moyen d'attirer les habitants rares."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A volte un seme diventa una variante rara: è l'unico modo per attirare gli abitanti rari."
+          }
+        }
+      }
+    },
+    "Usa il tuo seme" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deinen Samen benutzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use your seed"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa tu semilla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilise ta graine"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa il tuo seme"
+          }
+        }
+      }
+    },
+    "Usa i tuoi %d semi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine %d Samen benutzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use your %d seeds"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa tus %d semillas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilise tes %d graines"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa i tuoi %d semi"
+          }
+        }
+      }
+    },
+    "Hai un seme. Se non lo usi entro domani, ci pensa il vento." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast einen Samen. Wenn du ihn bis morgen nicht benutzt, übernimmt das der Wind."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have a seed. If you don't use it by tomorrow, the wind will."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tienes una semilla. Si no la usas antes de mañana, lo hará el viento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu as une graine. Si tu ne l'utilises pas d'ici demain, le vent s'en chargera."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hai un seme. Se non lo usi entro domani, ci pensa il vento."
+          }
+        }
+      }
+    },
+    "Gli abitanti si riparano e non ne arrivano di nuovi." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Bewohner suchen Schutz und es kommen keine neuen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Residents take shelter and no new ones arrive."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los habitantes se refugian y no llegan nuevos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les habitants s'abritent et aucun nouveau n'arrive."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gli abitanti si riparano e non ne arrivano di nuovi."
+          }
+        }
+      }
+    },
+    "Alcuni abitanti se ne vanno e il Sentiero si ferma." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige Bewohner gehen und der Pfad bleibt stehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some residents leave and the Path stops."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunos habitantes se van y el Sendero se detiene."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certains habitants s'en vont et le Sentier s'arrête."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alcuni abitanti se ne vanno e il Sentiero si ferma."
+          }
+        }
+      }
+    },
+    "Gli abitanti se ne vanno tutti." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Bewohner gehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All the residents leave."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los habitantes se van."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les habitants s'en vont."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gli abitanti se ne vanno tutti."
+          }
+        }
+      }
+    },
+    "Un edificio" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Gebäude"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One building"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un edificio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un bâtiment"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un edificio"
+          }
+        }
+      }
+    },
+    "Fino a %d edifici" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis zu %d Gebäude"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to %d buildings"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta %d edificios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jusqu'à %d bâtiments"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fino a %d edifici"
+          }
+        }
+      }
+    },
+    "Un abitante lascerebbe l'isola" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Bewohner würde die Insel verlassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One resident would leave the island"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un habitante dejaría la isla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un habitant quitterait l'île"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un abitante lascerebbe l'isola"
+          }
+        }
+      }
+    },
+    "Fino a %d abitanti lascerebbero l'isola" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis zu %d Bewohner würden die Insel verlassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up to %d residents would leave the island"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta %d habitantes dejarían la isla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jusqu'à %d habitants quitteraient l'île"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fino a %d abitanti lascerebbero l'isola"
+          }
+        }
+      }
+    },
+    "built.rare.m" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein seltener Bewohner! %@ ist angekommen, %@ %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A rare resident! %@ arrived, %@ %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Un habitante raro! Ha llegado %@, %@ %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un habitant rare ! %@ est arrivé, %@ %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un abitante raro! È arrivato %@, %@ %@."
+          }
+        }
+      }
+    },
+    "built.rare.f" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein seltener Bewohner! %@ ist angekommen, %@ %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A rare resident! %@ arrived, %@ %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Un habitante raro! Ha llegado %@, %@ %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un habitant rare ! %@ est arrivée, %@ %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un abitante raro! È arrivata %@, %@ %@."
+          }
+        }
+      }
+    },
     "Non fatto" : {
       "extractionState" : "manual",
       "localizations" : {

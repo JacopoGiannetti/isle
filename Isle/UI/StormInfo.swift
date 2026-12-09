@@ -22,13 +22,13 @@ enum StormInfo {
         }
     }
 
-    private static func effect(_ stage: Int) -> String {
+    private static func effect(_ stage: Int, _ land: Habitat) -> String {
         switch stage {
         case 1: return L("Il cielo si copre.")
-        case 2: return L("Gli animali si riparano e non ne arrivano di nuovi.")
-        case 3: return L("Alcuni animali se ne vanno e il Sentiero si ferma.")
+        case 2: return L(land.word("Gli animali si riparano e non ne arrivano di nuovi."))
+        case 3: return L(land.word("Alcuni animali se ne vanno e il Sentiero si ferma."))
         case 4: return L("Metà dei fiori vola via e qualche albero secca.")
-        default: return L("Gli animali se ne vanno tutti.")
+        default: return L(land.word("Gli animali se ne vanno tutti."))
         }
     }
 
@@ -57,6 +57,7 @@ enum StormInfo {
     struct Stages: View {
         let current: Int
         var snowy = false
+        var land = Habitat.forest
         var body: some View {
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(1...Storm.maxStage, id: \.self) { s in
@@ -67,7 +68,7 @@ enum StormInfo {
                             .frame(width: 20, height: 18)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(Lf("Giorno %d · %@", s, StormInfo.name(s, snowy: snowy))).font(.cozy(14, .bold))
-                            Text(StormInfo.effect(s)).font(.cozy(13))
+                            Text(StormInfo.effect(s, land)).font(.cozy(13))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 0)
